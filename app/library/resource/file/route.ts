@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { basename, isAbsolute, relative, resolve } from "node:path";
 import { NextRequest } from "next/server";
 import { getServerAuthStatus } from "@/lib/server/auth";
+import { contentDisposition } from "@/lib/server/contentDisposition";
 
 export const runtime = "nodejs";
 
@@ -52,12 +53,12 @@ export async function GET(request: NextRequest) {
   }
 
   const filename = basename(filePath).replace(/[\r\n"\\]/g, "_");
-  const disposition = request.nextUrl.searchParams.get("download") === "1" ? "attachment" : "inline";
+  const wantsDownload = request.nextUrl.searchParams.get("download") === "1";
   return new Response(new Uint8Array(file), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Length": String(file.byteLength),
-      "Content-Disposition": `${disposition}; filename="${filename}"`,
+      "Content-Disposition": contentDisposition(filename, wantsDownload),
       "Cache-Control": "private, no-store",
       Vary: "Cookie",
       "X-Content-Type-Options": "nosniff",

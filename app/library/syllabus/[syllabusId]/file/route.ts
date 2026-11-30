@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { getSyllabusById } from "@/lib/api/syllabus/syllabus.api";
 import { getServerAuthStatus } from "@/lib/server/auth";
+import { contentDisposition } from "@/lib/server/contentDisposition";
 
 function downloadName(syllabus: { courseCode: string; courseName: string; title: string }): string {
   const name = [syllabus.courseCode, syllabus.courseName || syllabus.title]
@@ -51,7 +52,7 @@ export async function GET(
   const wantsDownload = request.nextUrl.searchParams.get("download") === "1";
   const headers = new Headers({
     "Content-Type": "application/pdf",
-    "Content-Disposition": `${wantsDownload ? "attachment" : "inline"}; filename="${downloadName(syllabus)}"`,
+    "Content-Disposition": contentDisposition(downloadName(syllabus), wantsDownload),
     "Cache-Control": "private, no-store",
     "Vary": "Cookie",
     "X-Content-Type-Options": "nosniff",

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { getPyqById } from "@/lib/api/pyqs/pyqs.api";
 import { getServerAuthStatus } from "@/lib/server/auth";
+import { contentDisposition } from "@/lib/server/contentDisposition";
 
 /**
  * Serves a question paper's PDF from this domain.
@@ -95,7 +96,7 @@ export async function GET(
   headers.set("Content-Type", "application/pdf");
   headers.set(
     "Content-Disposition",
-    `${wantsDownload ? "attachment" : "inline"}; filename="${filename}"`,
+    contentDisposition(filename, wantsDownload),
   );
 
   // Pass through what the viewer needs to seek within the document.
