@@ -16,6 +16,7 @@ for (const name of ["window", "document", "navigator", "HTMLElement", "HTMLButto
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
 window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 
 // App Router aliases these modules to Next's bundled React at runtime.
@@ -46,8 +47,11 @@ const { Modal } = exports;
 
 const { create } = require("zustand");
 const user = { _id: "author", username: "Student", role: "user" };
-const auth = create(() => ({ user }));
-const social = create(() => ({ feed: [], userPosts: new Map(), followStats: new Map(), isLoading: false }));
+const auth = create(() => ({ user, authInitialized: true, authLoading: false }));
+const social = create(() => ({
+  feed: [], userPosts: new Map(), followStats: new Map(), isLoading: false,
+  comments: new Map(), isLoadingComments: new Map(), replies: new Map(), isLoadingReplies: new Map(),
+}));
 const cache = new Map();
 const base = new URL("../", import.meta.url);
 function loadSource(filename) {
@@ -123,4 +127,51 @@ test("post menu opens edit and report dialogs inside the feed hover list", async
       await act(async () => new Promise(resolve => setTimeout(resolve, 50)));
     }
   } finally { await act(async () => root.unmount()); }
+});
+
+test("server-loaded sessions show only owner actions on their own regular and anonymous posts", async () => {
+  const PostCard = loadSource(decodeURIComponent(new URL("../components/social/PostCard.tsx", import.meta.url).pathname.slice(1))).default;
+  const { ServerAuthProvider } = loadSource(decodeURIComponent(new URL("../components/ServerAuthProvider.tsx", import.meta.url).pathname.slice(1)));
+  const root = createRoot(document.getElementById("root"));
+  const { _id, ...profile } = user;
+  const serverUser = { ...profile, id: _id };
+  const post = { _id: "post", content: "My post", type: "general", author: user, createdAt: new Date().toISOString(), files: [], likes: 0, commentCount: 0 };
+  try {
+    auth.setState({ user: null, authInitialized: false });
+    for (const isAnonymous of [false, true]) {
+      await act(async () => root.render(React.createElement(ServerAuthProvider, { user: serverUser, status: "authenticated" },
+        React.createElement(React.Suspense, { fallback: null }, React.createElement(PostCard, { key: String(isAnonymous), post: { ...post, isAnonymous } })))));
+      assert.equal(auth.getState().user._id, _id);
+      await act(async () => document.querySelector('[aria-label="Post actions"]').click());
+      const menu = document.querySelector('[role="menu"]');
+      assert.ok(menu);
+      assert.deepEqual([...menu.querySelectorAll("button")].map(button => button.textContent.trim()), ["Edit Post", "Delete Post"]);
+      await act(async () => document.querySelector('[aria-label="Post actions"]').click());
+    }
+  } finally { await act(async () => root.unmount()); }
+});
+
+test("post actions wait for session resolution and preserve other-author and anonymous actions", async () => {
+  const PostCard = loadSource(decodeURIComponent(new URL("../components/social/PostCard.tsx", import.meta.url).pathname.slice(1))).default;
+  const root = createRoot(document.getElementById("root"));
+  const post = { _id: "post", content: "Another post", type: "general", createdAt: new Date().toISOString(), files: [], likes: 0, commentCount: 0 };
+  try {
+    await act(async () => auth.setState({ user, authInitialized: false }));
+    await act(async () => root.render(React.createElement(React.Suspense, { fallback: null }, React.createElement(PostCard, { post: { ...post, author: user } }))));
+    assert.equal(document.querySelector('[aria-label="Post actions"]').disabled, true);
+    await act(async () => auth.setState({ authInitialized: true }));
+    for (const [author, isAnonymous, expected] of [
+      [{ ...user, _id: "other" }, false, ["Follow", "Report Post", "Report User"]],
+      [{ _id: null, username: "Anonymous" }, true, ["Report Post"]],
+    ]) {
+      await act(async () => root.render(React.createElement(React.Suspense, { fallback: null }, React.createElement(PostCard, { key: String(isAnonymous), post: { ...post, author, isAnonymous } }))));
+      await act(async () => document.querySelector('[aria-label="Post actions"]').click());
+      const menu = document.querySelector('[role="menu"]');
+      assert.deepEqual([...menu.querySelectorAll("button")].map(button => button.textContent.trim()), expected);
+      await act(async () => document.querySelector('[aria-label="Post actions"]').click());
+    }
+  } finally {
+    await act(async () => root.unmount());
+    auth.setState({ user, authInitialized: true, authLoading: false });
+  }
 });

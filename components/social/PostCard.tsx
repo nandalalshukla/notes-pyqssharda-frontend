@@ -109,6 +109,8 @@ export default function PostCard({
   const contextHoverStart = usePostHoverHighlight();
   const notifyPostHover = onHoverStart ?? contextHoverStart;
   const user = useAuthStore((s) => s.user);
+  const authInitialized = useAuthStore((s) => s.authInitialized);
+  const authLoading = useAuthStore((s) => s.authLoading);
   const togglePostLike = useSocialStore((s) => s.togglePostLike);
   const removePost = useSocialStore((s) => s.removePost);
   const setLostFoundStatus = useSocialStore((s) => s.setLostFoundStatus);
@@ -304,7 +306,7 @@ export default function PostCard({
       // backend resolves the real owner from the target itself, and
       // `targetOwner` is used here purely for the "you can't report your
       // own content" check inside the modal.
-      if (targetType === "user" && !authorId) return;
+      if (isAuthor || (targetType === "user" && !authorId)) return;
 
       setReportModal({
         isOpen: true,
@@ -313,7 +315,7 @@ export default function PostCard({
         targetOwner: targetType === "user" ? targetId : (authorId ?? ""),
       });
     },
-    [authorId, router, user],
+    [authorId, isAuthor, router, user],
   );
 
   const handleFollow = useCallback(async () => {
@@ -323,7 +325,7 @@ export default function PostCard({
       return;
     }
 
-    if (isAuthor) return;
+    if (isAuthor || !authorId || hideAuthorIdentity || isFollowLoading) return;
 
     setIsFollowLoading(true);
     const previousFollowingState = isFollowing;
@@ -342,7 +344,16 @@ export default function PostCard({
     } finally {
       setIsFollowLoading(false);
     }
-  }, [user, isAuthor, isFollowing, toggleUserFollow, authorId, router]);
+  }, [
+    user,
+    isAuthor,
+    isFollowing,
+    toggleUserFollow,
+    authorId,
+    hideAuthorIdentity,
+    isFollowLoading,
+    router,
+  ]);
 
   const handleToggleLostFoundStatus = useCallback(async () => {
     if (!lostFound || isUpdatingLostFound) return;
@@ -385,6 +396,7 @@ export default function PostCard({
 
   return (
     <>
+      {/* Lift the card above its siblings while the menu is visible, including its exit transition. */}
       <div
         ref={cardRef}
         style={style}
@@ -392,12 +404,16 @@ export default function PostCard({
         onFocusCapture={() => {
           if (cardRef.current) notifyPostHover?.(cardRef.current);
         }}
-        className={`group/post relative z-10 isolate rounded-xl bg-transparent p-3 sm:px-4 sm:py-3 ${className}`}
+        className={`group/post relative z-10 isolate has-[[role=menu]]:z-[11] rounded-xl bg-transparent p-3 sm:px-4 sm:py-3 ${className}`}
       >
         {/* Keep post actions available without taking space from the content. */}
         <div className="absolute right-2 top-2 z-10">
           <Menu as="div" className="relative flex-shrink-0">
-            <Menu.Button className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus:outline-none cursor-pointer">
+            <Menu.Button
+              aria-label="Post actions"
+              disabled={!authInitialized || authLoading}
+              className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus:outline-none cursor-pointer disabled:cursor-wait"
+            >
               <FiMoreVertical className="h-5 w-5" />
             </Menu.Button>
             <Transition
@@ -436,7 +452,7 @@ export default function PostCard({
                       )}
                     </Menu.Item>
                   )}
-                  {!isAuthor && !hideAuthorIdentity && (
+                  {!isAuthor && authorId && !hideAuthorIdentity && (
                     <Menu.Item>
                       {({ active }) => (
                         <button

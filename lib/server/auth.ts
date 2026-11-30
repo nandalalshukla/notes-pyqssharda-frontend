@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { safeAuthReturnTo } from "@/lib/authRedirect";
+import { normalizeAuthUser } from "@/lib/authUser";
 
 const backendOrigin = (process.env.BACKEND_ORIGIN || "http://localhost:5000").replace(/\/$/, "");
 
@@ -50,9 +51,7 @@ export async function getServerAuthUser(): Promise<{
     }
 
     const body = await response.json();
-    const user = body?.data?.user as
-      | import("@/lib/api/user/user.api").User
-      | undefined;
+    const user = normalizeAuthUser(body?.data?.user);
     return {
       status: user ? "authenticated" : "unauthenticated",
       user: user ?? null,

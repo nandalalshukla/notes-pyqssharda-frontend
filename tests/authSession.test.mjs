@@ -7,6 +7,7 @@ import ts from "typescript";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { safeAuthReturnTo } from "../lib/authRedirect.ts";
+import { normalizeAuthUser } from "../lib/authUser.ts";
 
 const user = { _id: "student", username: "student", role: "user" };
 const asDefault = (value) => ({ __esModule: true, default: value });
@@ -42,8 +43,9 @@ function rejectWith(config, status) {
   });
 }
 
-function harness({ signedIn = true, pathname = "/library/dashboard", refreshStatus = 403, retryStatus = 200 } = {}) {
+function harness({ signedIn = true, pathname = "/library/dashboard", refreshStatus = 403, retryStatus = 200, savedSession } = {}) {
   const data = new Map();
+  if (savedSession) data.set("auth-storage", JSON.stringify({ state: savedSession, version: 0 }));
   const storage = {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => data.set(key, value),
@@ -66,6 +68,7 @@ function harness({ signedIn = true, pathname = "/library/dashboard", refreshStat
       logout: () => api.post("/auth/logout"),
       logoutAll: () => api.post("/auth/logout-all"),
     },
+    "@/lib/authUser": { normalizeAuthUser },
   }, globals);
   if (signedIn) store.setState({ user, isAuthenticated: true, authInitialized: true, lastLoginTime: 123 });
   const authRedirect = loadModule("lib/authRedirect.ts", {}, globals);
@@ -206,8 +209,10 @@ test("server auth hydration clears the stale client session on login", () => {
       createContext: () => ({ Provider: () => null }),
       useContext: () => null,
       useEffect: (callback) => effects.push(callback),
+      useMemo: (callback) => callback(),
     },
     "@/stores/user/authStore": asDefault(h.store),
+    "@/lib/authUser": { normalizeAuthUser },
   });
   ServerAuthProvider({ children: null, user: null, status: "unauthenticated" });
   effects.forEach((effect) => effect());
@@ -272,4 +277,79 @@ test("auth return URLs cannot loop back into login or leave the site", () => {
     assert.equal(safeAuthReturnTo(value), "/", value);
   }
   assert.equal(safeAuthReturnTo("/library/notes?q=C%2B%2B#papers"), "/library/notes?q=C%2B%2B#papers");
+});
+
+test("legacy saved sessions restore a canonical ID and retain store actions", () => {
+  const h = harness({ signedIn: false, savedSession: {
+    user: { id: "student", username: "student", role: "user" }, isAuthenticated: true,
+  } });
+  assert.equal(h.store.getState().user._id, "student");
+  assert.equal(h.store.getState().isAuthenticated, true);
+  assert.equal(typeof h.store.getState().fetchMe, "function");
+});
+
+test("saved sessions without a user ID are treated as signed out", () => {
+  const h = harness({ signedIn: false, savedSession: {
+    user: { username: "student" }, isAuthenticated: true,
+  } });
+  assert.equal(h.store.getState().user, null);
+  assert.equal(h.store.getState().isAuthenticated, false);
+});
+
+test("server auth hydration normalizes legacy IDs in the store, context and storage", () => {
+  const h = harness({ signedIn: false });
+  const effects = [];
+  const { ServerAuthProvider } = loadModule("components/ServerAuthProvider.tsx", {
+    react: {
+      createContext: () => ({ Provider: () => null }), useContext: () => null,
+      useEffect: (callback) => effects.push(callback), useMemo: (callback) => callback(),
+    },
+    "@/stores/user/authStore": asDefault(h.store),
+    "@/lib/authUser": { normalizeAuthUser },
+  });
+  const page = ServerAuthProvider({ children: null, user: { id: "student", username: "student" }, status: "authenticated" });
+  effects.forEach((effect) => effect());
+  assert.equal(page.props.value.user._id, "student");
+  assert.equal(h.store.getState().user._id, "student");
+  assert.equal(h.store.getState().isAuthenticated, true);
+  assert.equal(JSON.parse(h.storage.getItem("auth-storage")).state.user._id, "student");
+});
+
+test("server auth lookup normalizes both legacy and canonical API responses", async () => {
+  for (const payload of [{ id: "student" }, { _id: "student" }, { _id: "student", id: "student" }, {}]) {
+    const { getServerAuthUser } = loadModule("lib/server/auth.ts", {
+      "next/headers": { cookies: async () => ({ get: () => ({ value: "test-token" }) }) },
+      "@/lib/authRedirect": { safeAuthReturnTo },
+      "@/lib/authUser": { normalizeAuthUser },
+    }, {
+      process: { env: {} }, AbortSignal,
+      fetch: async () => ({ ok: true, json: async () => ({ data: { user: payload } }) }),
+    });
+    const result = await getServerAuthUser();
+    assert.equal(result.status, payload.id || payload._id ? "authenticated" : "unauthenticated");
+    assert.equal(result.user?._id, payload.id || payload._id);
+  }
+});
+
+test("self-follow is rejected before network requests, optimistic changes or feed errors", async () => {
+  const h = harness();
+  const calls = [];
+  const { useSocialStore } = loadModule("stores/social/social.store.ts", {
+    zustand: { create },
+    "@/lib/api/social/social.api": {
+      toggleFollow: async (id) => {
+        calls.push(id);
+        return { data: { following: true } };
+      },
+    },
+    "@/lib/utils/errorHandler": { getErrorMessage: (error) => error.message },
+    "@/stores/user/authStore": asDefault(h.store),
+  });
+  const before = useSocialStore.getState();
+  await assert.rejects(before.toggleUserFollow("student"), /follow yourself/);
+  assert.equal(calls.length, 0);
+  assert.equal(useSocialStore.getState(), before);
+  await before.toggleUserFollow("other-student");
+  assert.deepEqual(calls, ["other-student"]);
+  assert.equal(useSocialStore.getState().error, null);
 });

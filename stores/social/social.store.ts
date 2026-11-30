@@ -1481,6 +1481,11 @@ export const useSocialStore = create<SocialStore>((set, get) => ({
    */
 
   toggleUserFollow: async (userId: string, currentFollowing?: boolean) => {
+    const currentUser = useAuthStore.getState().user;
+    if (!currentUser?._id) throw new Error("Please login to follow users");
+    if (!userId) throw new Error("User not found");
+    if (currentUser._id === userId) throw new Error("You can't follow yourself");
+
     set({ error: null });
     const previousStats = get().followStats.get(userId);
     const previousFeed = get().feed;

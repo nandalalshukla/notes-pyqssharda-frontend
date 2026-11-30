@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { login, logout, logoutAll, getMe } from "@/lib/api/user/auth.api";
 import { User } from "@/lib/api/user/user.api";
+import { normalizeAuthUser } from "@/lib/authUser";
 
 interface AuthState {
   user: User | null;
@@ -28,17 +29,6 @@ interface AuthState {
   setUser: (user: User | null) => void;
 }
 
-const normalizeUser = (user: User | null) => {
-  if (!user) return null;
-
-  const anyUser = user as User & { id?: string };
-  if (!anyUser._id && anyUser.id) {
-    return { ...anyUser, _id: anyUser.id } as User;
-  }
-
-  return user;
-};
-
 const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
@@ -60,31 +50,36 @@ const useAuthStore = create<AuthState>()(
       setAuthInitialized: (initialized) =>
         set({ authInitialized: initialized }),
 
-      setUser: (user) =>
+      setUser: (payload) => {
+        const user = normalizeAuthUser(payload);
         set({
-          user: normalizeUser(user),
+          user,
           isAuthenticated: Boolean(user),
-        }),
+        });
+      },
 
       login: async (data) => {
         const res = await login(data);
+        const user = normalizeAuthUser(res.data.data.user);
         set({
-          user: normalizeUser(res.data.data.user),
-          isAuthenticated: true,
+          user,
+          isAuthenticated: Boolean(user),
           authLoading: false,
           authInitialized: true,
           lastLoginTime: Date.now(),
         });
       },
 
-      completeEmailVerification: (user) =>
+      completeEmailVerification: (payload) => {
+        const user = normalizeAuthUser(payload);
         set({
-          user: normalizeUser(user),
-          isAuthenticated: true,
+          user,
+          isAuthenticated: Boolean(user),
           authLoading: false,
           authInitialized: true,
           lastLoginTime: Date.now(),
-        }),
+        });
+      },
 
       logout: async () => {
         // Clear local state regardless of API response
@@ -122,9 +117,10 @@ const useAuthStore = create<AuthState>()(
       fetchMe: async () => {
         try {
           const res = await getMe();
+          const user = normalizeAuthUser(res.data.data.user);
           set({
-            user: normalizeUser(res.data.data.user),
-            isAuthenticated: true,
+            user,
+            isAuthenticated: Boolean(user),
             authLoading: false,
             authInitialized: true,
           });
@@ -148,6 +144,17 @@ const useAuthStore = create<AuthState>()(
     }),
     {
       name: "auth-storage",
+      // Repair sessions persisted before all auth entry points normalized IDs.
+      merge: (persistedState, currentState) => {
+        if (!persistedState) return currentState;
+        const saved = persistedState as Partial<Pick<AuthState, "user" | "isAuthenticated">>;
+        const user = normalizeAuthUser(saved?.user);
+        return {
+          ...currentState,
+          user,
+          isAuthenticated: Boolean(saved?.isAuthenticated && user),
+        };
+      },
       partialize: (state) => ({
         user: state.user,
         isAuthenticated: state.isAuthenticated,
