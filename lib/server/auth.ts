@@ -1,18 +1,10 @@
 import { cookies } from "next/headers";
+import { safeAuthReturnTo } from "@/lib/authRedirect";
 
 const backendOrigin = (process.env.BACKEND_ORIGIN || "http://localhost:5000").replace(/\/$/, "");
 
 export function safeReturnTo(value: string | null | undefined): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
-    return "/";
-  }
-
-  try {
-    const url = new URL(value, "https://sharda.social");
-    return url.origin === "https://sharda.social" ? `${url.pathname}${url.search}${url.hash}` : "/";
-  } catch {
-    return "/";
-  }
+  return safeAuthReturnTo(value);
 }
 
 export async function getServerAuthStatus(): Promise<"authenticated" | "unauthenticated" | "unavailable"> {

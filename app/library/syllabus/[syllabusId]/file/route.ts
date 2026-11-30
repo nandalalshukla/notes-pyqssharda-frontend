@@ -24,6 +24,12 @@ export async function GET(
   }
 
   const authStatus = await getServerAuthStatus();
+  if (authStatus === "unavailable") {
+    return new Response("Authentication service is temporarily unavailable", {
+      status: 503,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
   if (authStatus !== "authenticated") {
     const loginUrl = new URL(
       `/auth/login?next=${encodeURIComponent(`/library/syllabus/${syllabusId}`)}`,
@@ -32,7 +38,15 @@ export async function GET(
     return Response.redirect(loginUrl, 303);
   }
 
-  const syllabus = await getSyllabusById(syllabusId);
+  let syllabus: Awaited<ReturnType<typeof getSyllabusById>>;
+  try {
+    syllabus = await getSyllabusById(syllabusId);
+  } catch {
+    return new Response("Could not load the syllabus", {
+      status: 502,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
   if (!syllabus?.fileUrl) return new Response("Syllabus not found", { status: 404 });
 
   const range = request.headers.get("range");

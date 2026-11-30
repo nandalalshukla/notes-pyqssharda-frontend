@@ -1,5 +1,5 @@
 import LoginForm from "@/components/forms/loginForm";
-import GuestOnlyGuard from "@/components/GuestOnlyGuard";
+import { ServerAuthProvider } from "@/components/ServerAuthProvider";
 import { getServerAuthStatus, safeReturnTo } from "@/lib/server/auth";
 import { redirect } from "next/navigation";
 
@@ -8,11 +8,14 @@ const LoginPage = async ({ searchParams }: { searchParams: Promise<{ next?: stri
   const nextPath = next ? safeReturnTo(next) : "/";
   const status = await getServerAuthStatus();
   if (status === "authenticated") redirect(nextPath);
+  if (status === "unavailable") {
+    throw new Error("Authentication service is temporarily unavailable.");
+  }
 
   return (
-    <GuestOnlyGuard nextPath={nextPath}>
+    <ServerAuthProvider user={null} status="unauthenticated">
       <LoginForm nextPath={nextPath} />
-    </GuestOnlyGuard>
+    </ServerAuthProvider>
   );
 };
 export default LoginPage;

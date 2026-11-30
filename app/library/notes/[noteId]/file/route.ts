@@ -24,6 +24,12 @@ export async function GET(
   }
 
   const authStatus = await getServerAuthStatus();
+  if (authStatus === "unavailable") {
+    return new Response("Authentication service is temporarily unavailable", {
+      status: 503,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
   if (authStatus !== "authenticated") {
     const loginUrl = new URL(
       `/auth/login?next=${encodeURIComponent(`/library/notes/${noteId}`)}`,
@@ -32,7 +38,15 @@ export async function GET(
     return Response.redirect(loginUrl, 303);
   }
 
-  const note = await getNoteById(noteId);
+  let note: Awaited<ReturnType<typeof getNoteById>>;
+  try {
+    note = await getNoteById(noteId);
+  } catch {
+    return new Response("Could not load the note", {
+      status: 502,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
   if (!note?.fileUrl) return new Response("Note not found", { status: 404 });
 
   const range = request.headers.get("range");

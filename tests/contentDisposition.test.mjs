@@ -30,3 +30,30 @@ test("a filename truncated inside an emoji does not throw during encoding", () =
   const filename = `${"A".repeat(119)}\u{1f4da}`.slice(0, 120) + ".pdf";
   assert.doesNotThrow(() => new Headers({ "Content-Disposition": contentDisposition(filename, false) }));
 });
+
+test("all ASCII punctuation and control characters can be served safely", () => {
+  for (let code = 0; code <= 127; code++) {
+    const header = contentDisposition(`Notes ${String.fromCharCode(code)}.pdf`, false);
+    assert.match(header, /^[\x20-\x7e]+$/);
+    assert.doesNotThrow(() => new Response("%PDF", { headers: { "Content-Disposition": header } }), `character ${code}`);
+  }
+});
+
+test("smart punctuation, scripts, emoji and malformed Unicode retain valid encoded names", () => {
+  const titles = [
+    "‘Quotes’ “double quotes” – en dash — em dash … ellipsis",
+    "Café naïve résumé © ® ™ § ± × ÷ ≤ ≥ ∑ ∫ α β",
+    "हिन्दी 中文 العربية 日本語 한글",
+    "📚 🧑🏽‍💻 📝",
+    "100% #1 & C++ (A;B), [notes] = ! $ + @ ` ~ {x}",
+    "\ud800 unpaired high surrogate \udfff",
+    "line\u2028paragraph\u2029nonbreaking\u00a0space",
+  ];
+  for (const title of titles) {
+    const filename = `${title}.pdf`;
+    const header = contentDisposition(filename, true);
+    assert.match(header, /^[\x20-\x7e]+$/);
+    assert.doesNotThrow(() => new Response("%PDF", { headers: { "Content-Disposition": header } }));
+    assert.equal(decodeURIComponent(header.split("filename*=UTF-8''")[1]), filename.toWellFormed());
+  }
+});

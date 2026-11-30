@@ -22,6 +22,7 @@ interface AuthState {
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
   fetchMe: () => Promise<void>;
+  clearSession: () => void;
   setAuthLoading: (loading: boolean) => void;
   setAuthInitialized: (initialized: boolean) => void;
   setUser: (user: User | null) => void;
@@ -46,6 +47,14 @@ const useAuthStore = create<AuthState>()(
       authLoading: false,
       authInitialized: false,
       lastLoginTime: null,
+
+      clearSession: () => set({
+        user: null,
+        isAuthenticated: false,
+        authLoading: false,
+        authInitialized: true,
+        lastLoginTime: null,
+      }),
 
       setAuthLoading: (loading) => set({ authLoading: loading }),
       setAuthInitialized: (initialized) =>

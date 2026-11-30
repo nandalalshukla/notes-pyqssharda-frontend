@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect } from "react";
 import useAuthStore from "@/stores/user/authStore";
 import type { User } from "@/lib/api/user/user.api";
 
@@ -23,17 +23,13 @@ export function ServerAuthProvider({
   user: User | null;
   status: "authenticated" | "unauthenticated" | "unavailable";
 }) {
-  const initializedRef = useRef(false);
-
   useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-
     useAuthStore.setState({
       user,
       isAuthenticated: status === "authenticated" && Boolean(user),
       authLoading: false,
       authInitialized: true,
+      ...(status === "unauthenticated" && { lastLoginTime: null }),
     });
   }, [status, user]);
 

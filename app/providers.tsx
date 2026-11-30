@@ -1,7 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import useAuthStore from "@/stores/user/authStore";
+
+const subscribeToHydration = (onChange: () => void) =>
+  useAuthStore.persist?.onFinishHydration(onChange) ?? (() => {});
+const hasHydrated = () => useAuthStore.persist?.hasHydrated() ?? true;
 
 /**
  * Restores the signed-in session on load, then keeps rendering out of the
@@ -21,35 +25,25 @@ import useAuthStore from "@/stores/user/authStore";
  * supposed to render for signed-out visitors anyway.
  */
 export default function AuthProviders() {
-  const [hydrated, setHydrated] = useState(false);
+  const hydrated = useSyncExternalStore(
+    subscribeToHydration,
+    hasHydrated,
+    () => false,
+  );
   const { fetchMe, setAuthLoading, setAuthInitialized } = useAuthStore();
-
-  useEffect(() => {
-    // Wait for Zustand to finish hydrating from localStorage
-    const unsubscribe = useAuthStore.persist.onFinishHydration(() => {
-      setHydrated(true);
-    });
-
-    // If already hydrated, set immediately
-    if (useAuthStore.persist.hasHydrated()) {
-      setHydrated(true);
-    }
-
-    return () => {
-      unsubscribe();
-    };
-  }, []);
 
   useEffect(() => {
     if (!hydrated) return;
     let cancelled = false;
 
     const initAuth = async () => {
-      // Dashboard routes already receive the authoritative user from the
-      // server layout. Skip the second browser-side /auth/me request.
+      // Dashboard and login routes receive the authoritative session from
+      // the server. Do not race it with a browser-side session refresh.
       if (
         typeof window !== "undefined" &&
-        window.location.pathname.startsWith("/library/dashboard")
+        (window.location.pathname.startsWith("/library/dashboard") ||
+          window.location.pathname === "/auth/login" ||
+          window.location.pathname === "/login")
       ) {
         setAuthLoading(false);
         setAuthInitialized(true);

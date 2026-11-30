@@ -1,6 +1,7 @@
 // lib/axios.ts
 import axios from "axios";
 import toast from "react-hot-toast";
+import { getLoginUrl } from "@/lib/authRedirect";
 
 // Same-origin path, proxied to the real backend by the rewrite in
 // next.config.ts — see the comment there for why this can't be the
@@ -14,12 +15,8 @@ const api = axios.create({
   timeout: 50000,
 });
 
-let isRefreshing = false;
 let refreshPromise: Promise<unknown> | null = null;
-// Only show the "session expired" toast once per page load — a burst of
-// components can all get a 401 around the same time, and logging back in
-// triggers a fresh page load anyway, which resets this naturally.
-let sessionExpiredNotified = false;
+let sessionExpiryPromise: Promise<void> | null = null;
 
 const getPersistedAuthState = () => {
   if (typeof window === "undefined") return null;
@@ -41,29 +38,64 @@ const wasPreviouslyAuthenticated = () => {
   return Boolean(state?.isAuthenticated || state?.user);
 };
 
+function expireSession(): Promise<void> {
+  if (!sessionExpiryPromise) {
+    sessionExpiryPromise = (async () => {
+      // Load lazily: the auth store itself imports this API client.
+      const { default: useAuthStore } = await import("@/stores/user/authStore");
+      const state = useAuthStore.getState();
+      const hadSession = Boolean(state.isAuthenticated || state.user || wasPreviouslyAuthenticated());
+      // Zustand persists this update too. Removing localStorage alone leaves
+      // mounted guards believing the user is still signed in.
+      state.clearSession();
+
+      if (typeof window !== "undefined" && hadSession) {
+        toast.error("Your session has expired. Please sign in again.");
+        if (window.location.pathname !== "/auth/login" && window.location.pathname !== "/login") {
+          window.location.replace(getLoginUrl());
+        }
+      }
+    })();
+  }
+  return sessionExpiryPromise;
+}
+
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // A new sign-in starts a new session, including sign-ins without reloads.
+    if (["/auth/login", "/auth/verify-email"].includes(response.config.url || "")) {
+      sessionExpiryPromise = null;
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
     const requestUrl = originalRequest?.url || "";
     const isAuthMeRequest = requestUrl.includes("/auth/me");
+    const isSessionRequest = ![
+      "/auth/refresh-token", "/auth/login", "/auth/logout", "/auth/logout-all",
+    ].some((path) => requestUrl.includes(path));
+    if (error.response?.status === 401 && isSessionRequest && sessionExpiryPromise) {
+      await sessionExpiryPromise;
+      return Promise.reject(error);
+    }
+    // A refreshed access token was rejected too. Do not refresh it again.
+    if (error.response?.status === 401 && isSessionRequest && originalRequest?._retry) {
+      await expireSession();
+      return Promise.reject(error);
+    }
     const canAttemptRefresh =
       error.response?.status === 401 &&
       originalRequest &&
       !originalRequest._retry &&
-      !requestUrl.includes("/auth/refresh-token") &&
-      !requestUrl.includes("/auth/login") &&
-      !requestUrl.includes("/auth/logout") &&
-      !requestUrl.includes("/auth/logout-all") &&
+      isSessionRequest &&
       (!isAuthMeRequest || wasPreviouslyAuthenticated());
 
     if (canAttemptRefresh) {
       originalRequest._retry = true;
 
-      if (!isRefreshing) {
-        isRefreshing = true;
+      if (!refreshPromise) {
         refreshPromise = api.post("/auth/refresh-token").finally(() => {
-          isRefreshing = false;
           refreshPromise = null;
         });
       }
@@ -72,20 +104,10 @@ api.interceptors.response.use(
         await refreshPromise;
         return api(originalRequest);
       } catch (refreshError) {
-        // Session is genuinely over — clear the persisted auth state (the
-        // authStore rehydrates "logged out" from this on next read) and
-        // tell the user once, rather than leaving requests silently
-        // failing with no explanation. Guarded so a burst of requests
-        // failing at once (common — several components refetch on the
-        // same 401) doesn't stack duplicate toasts.
-        if (typeof window !== "undefined") {
-          const hadSession = Boolean(localStorage.getItem("auth-storage"));
-          localStorage.removeItem("auth-storage");
-          if (hadSession && !sessionExpiredNotified) {
-            sessionExpiredNotified = true;
-            toast.error("Your session has expired. Please sign in again.");
-          }
-        }
+        // Network failures and backend outages do not prove the session
+        // expired; preserve it so the user can retry when service returns.
+        const status = (refreshError as { response?: { status?: number } })?.response?.status;
+        if (status === 401 || status === 403) await expireSession();
         return Promise.reject(refreshError);
       }
     }

@@ -56,7 +56,15 @@ export async function GET(
     return Response.redirect(loginUrl, 303);
   }
 
-  const pyq = await getPyqById(pyqId);
+  let pyq: Awaited<ReturnType<typeof getPyqById>>;
+  try {
+    pyq = await getPyqById(pyqId);
+  } catch {
+    return new Response("Could not load the paper", {
+      status: 502,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
 
   if (!pyq?.fileUrl) {
     return new Response("Paper not found", { status: 404 });

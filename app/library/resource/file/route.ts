@@ -14,7 +14,6 @@ export async function GET(request: NextRequest) {
     !sourcePrefix ||
     !src?.startsWith(sourcePrefix) ||
     src.includes("\\") ||
-    src.includes("%") ||
     !src.toLowerCase().endsWith(".pdf")
   ) {
     return new Response("Resource not found", { status: 404 });
