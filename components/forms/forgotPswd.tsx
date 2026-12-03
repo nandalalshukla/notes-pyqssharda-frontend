@@ -6,6 +6,7 @@ import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import { Button, Input } from "@/components/ui";
 import { getErrorMessage } from "@/lib/utils/errorHandler";
+import { shardaEmailSchema } from "@/lib/validators/auth.zod";
 
 const ForgotPasswordForm = () => {
   const [email, setEmail] = useState("");
@@ -18,14 +19,15 @@ const ForgotPasswordForm = () => {
       toast.error("Please enter your email");
       return;
     }
-    if (!email.endsWith("@ug.sharda.ac.in")) {
-      toast.error("Please use your sharda email");
+    const parsedEmail = shardaEmailSchema.safeParse(email);
+    if (!parsedEmail.success) {
+      toast.error(parsedEmail.error.issues[0].message);
       return;
     }
     setLoading(true);
     try {
-      await forgotPassword({ email });
-      sessionStorage.setItem("resetEmail", email);
+      await forgotPassword({ email: parsedEmail.data });
+      sessionStorage.setItem("resetEmail", parsedEmail.data);
       toast.success("If an account exists, an OTP has been sent to your email");
       setEmail("");
       router.push("/auth/reset-password");
@@ -62,7 +64,7 @@ const ForgotPasswordForm = () => {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="yourname@ug.sharda.ac.in"
+              placeholder="yourname@sharda.ac.in"
             />
           </div>
 

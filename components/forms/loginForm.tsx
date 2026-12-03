@@ -6,16 +6,8 @@ import { useRouter } from "next/navigation";
 import useAuthStore from "@/stores/user/authStore";
 import { FiEye, FiEyeOff } from "react-icons/fi";
 import { Button, Input } from "@/components/ui";
-import { getErrorMessage } from "@/lib/utils/errorHandler";
-
-/**
- * Login answers 403 for two different situations — an unverified email and
- * a deactivated account — and only the first has somewhere useful to send
- * the user. Deactivation is identified by its message, since the two share
- * a status code.
- */
-const isDeactivatedAccountError = (error: unknown) =>
-  getErrorMessage(error).toLowerCase().includes("deactivated");
+import { getApiError, getErrorMessage } from "@/lib/utils/errorHandler";
+import { shardaEmailSchema } from "@/lib/validators/auth.zod";
 
 const LoginForm = ({ nextPath = "/" }: { nextPath?: string }) => {
   const router = useRouter();
@@ -48,28 +40,25 @@ const LoginForm = ({ nextPath = "/" }: { nextPath?: string }) => {
       return;
     }
 
-    if (!email.endsWith("@ug.sharda.ac.in")) {
-      toast.error("Please use your Sharda email");
+    const parsedEmail = shardaEmailSchema.safeParse(email);
+    if (!parsedEmail.success) {
+      toast.error(parsedEmail.error.issues[0].message);
       return;
     }
 
     setLoading(true);
 
     try {
-      await login({ email, password });
+      await login({ email: parsedEmail.data, password });
       toast.success("Logged in successfully 🎉");
       setFormData({ email: "", password: "" });
       router.replace(nextPath);
     } catch (error: unknown) {
       // An unverified account is the one login failure that isn't a dead
-      // end: the server has already sent a fresh OTP by the time it
-      // refuses (see the backend's login controller), so send the user to
-      // the screen that can actually finish the job instead of leaving
-      // them on a form that will keep refusing them.
-      const status = (error as { response?: { status?: number } })?.response
-        ?.status;
-      if (status === 403 && !isDeactivatedAccountError(error)) {
-        sessionStorage.setItem("verifyEmail", email);
+      // end: send them to verification without treating other 403s as OTP errors.
+      const apiError = getApiError(error);
+      if (apiError.code === "EMAIL_NOT_VERIFIED") {
+        sessionStorage.setItem("verifyEmail", parsedEmail.data);
         sessionStorage.setItem("authReturnTo", nextPath);
         toast.error(
           "Verify your email to continue. Use the latest code or request another after one minute.",
@@ -78,8 +67,7 @@ const LoginForm = ({ nextPath = "/" }: { nextPath?: string }) => {
         return;
       }
 
-      const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
-      if (code === "REGISTRATION_EXPIRED") {
+      if (apiError.code === "REGISTRATION_EXPIRED") {
         toast.error("Your registration expired. Please register again to continue.");
         setFormData((prev) => ({ ...prev, password: "" }));
         return;
@@ -125,8 +113,11 @@ const LoginForm = ({ nextPath = "/" }: { nextPath?: string }) => {
               name="email"
               value={formData.email}
               onChange={handleChange}
-              placeholder="yourname@ug.sharda.ac.in"
+              placeholder="yourname@sharda.ac.in"
             />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Use @sharda.ac.in or any university subdomain, such as @ug.sharda.ac.in or @pg.sharda.ac.in.
+            </p>
           </div>
 
           <div>

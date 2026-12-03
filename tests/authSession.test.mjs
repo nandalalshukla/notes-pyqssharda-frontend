@@ -9,7 +9,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { safeAuthReturnTo } from "../lib/authRedirect.ts";
 import { normalizeAuthUser } from "../lib/authUser.ts";
 
-const user = { _id: "student", username: "student", role: "user" };
+const user = { _id: "student", username: "student", role: "user", isEmailVerified: true };
 const asDefault = (value) => ({ __esModule: true, default: value });
 const jsxRuntime = { jsx: (type, props) => ({ type, props }) };
 
@@ -281,7 +281,7 @@ test("auth return URLs cannot loop back into login or leave the site", () => {
 
 test("legacy saved sessions restore a canonical ID and retain store actions", () => {
   const h = harness({ signedIn: false, savedSession: {
-    user: { id: "student", username: "student", role: "user" }, isAuthenticated: true,
+    user: { id: "student", username: "student", role: "user", isEmailVerified: true }, isAuthenticated: true,
   } });
   assert.equal(h.store.getState().user._id, "student");
   assert.equal(h.store.getState().isAuthenticated, true);
@@ -307,7 +307,7 @@ test("server auth hydration normalizes legacy IDs in the store, context and stor
     "@/stores/user/authStore": asDefault(h.store),
     "@/lib/authUser": { normalizeAuthUser },
   });
-  const page = ServerAuthProvider({ children: null, user: { id: "student", username: "student" }, status: "authenticated" });
+  const page = ServerAuthProvider({ children: null, user: { id: "student", username: "student", isEmailVerified: true }, status: "authenticated" });
   effects.forEach((effect) => effect());
   assert.equal(page.props.value.user._id, "student");
   assert.equal(h.store.getState().user._id, "student");
@@ -316,7 +316,7 @@ test("server auth hydration normalizes legacy IDs in the store, context and stor
 });
 
 test("server auth lookup normalizes both legacy and canonical API responses", async () => {
-  for (const payload of [{ id: "student" }, { _id: "student" }, { _id: "student", id: "student" }, {}]) {
+  for (const payload of [{ id: "student", isEmailVerified: true }, { _id: "student", isEmailVerified: true }, { _id: "student", id: "student", isEmailVerified: true }, {}]) {
     const { getServerAuthUser } = loadModule("lib/server/auth.ts", {
       "next/headers": { cookies: async () => ({ get: () => ({ value: "test-token" }) }) },
       "@/lib/authRedirect": { safeAuthReturnTo },
@@ -352,4 +352,57 @@ test("self-follow is rejected before network requests, optimistic changes or fee
   await before.toggleUserFollow("other-student");
   assert.deepEqual(calls, ["other-student"]);
   assert.equal(useSocialStore.getState().error, null);
+});
+
+test("unverified or missing verification status cannot restore a persisted session", () => {
+  for (const isEmailVerified of [false, undefined, null, "true", 1]) {
+    const h = harness({ signedIn: false, savedSession: {
+      user: { ...user, isEmailVerified }, isAuthenticated: true,
+    } });
+    assert.equal(h.store.getState().user, null);
+    assert.equal(h.store.getState().isAuthenticated, false);
+  }
+});
+
+test("login and OTP completion reject an unverified success payload without authenticating", async () => {
+  const h = harness({ signedIn: false });
+  h.api.defaults.adapter = async (config) => ({ status: 200, data: { data: {
+    user: { ...user, isEmailVerified: false },
+  } }, headers: {}, config });
+  await assert.rejects(h.store.getState().login({ email: "person@pg.sharda.ac.in", password: "test" }), /verify your email/);
+  assert.equal(h.store.getState().isAuthenticated, false);
+  assert.equal(h.store.getState().user, null);
+  assert.throws(() => h.store.getState().completeEmailVerification({ ...user, isEmailVerified: false }), /not confirmed/);
+  assert.equal(h.store.getState().isAuthenticated, false);
+  assert.equal(JSON.parse(h.storage.getItem("auth-storage")).state.isAuthenticated, false);
+  h.store.getState().completeEmailVerification(user);
+  assert.equal(h.store.getState().isAuthenticated, true);
+});
+
+test("profile updates and session checks cannot adopt an unverified user", async () => {
+  const h = harness();
+  h.store.getState().setUser({ ...user, isEmailVerified: false });
+  assert.equal(h.store.getState().user, null);
+  assert.equal(h.store.getState().isAuthenticated, false);
+  h.api.defaults.adapter = async (config) => ({ status: 200, data: { data: {
+    user: { ...user, isEmailVerified: false },
+  } }, headers: {}, config });
+  await h.store.getState().fetchMe();
+  assert.equal(h.store.getState().isAuthenticated, false);
+});
+
+test("server auth lookup and login redirects require explicit email verification", async () => {
+  for (const isEmailVerified of [false, undefined, "true", true]) {
+    const { getServerAuthUser, getServerAuthStatus } = loadModule("lib/server/auth.ts", {
+      "next/headers": { cookies: async () => ({ get: () => ({ value: "test-token" }) }) },
+      "@/lib/authRedirect": { safeAuthReturnTo },
+      "@/lib/authUser": { normalizeAuthUser },
+    }, {
+      process: { env: {} }, AbortSignal,
+      fetch: async () => ({ ok: true, json: async () => ({ data: { user: { ...user, isEmailVerified } } }) }),
+    });
+    const expected = isEmailVerified === true ? "authenticated" : "unauthenticated";
+    assert.equal((await getServerAuthUser()).status, expected);
+    assert.equal(await getServerAuthStatus(), expected);
+  }
 });

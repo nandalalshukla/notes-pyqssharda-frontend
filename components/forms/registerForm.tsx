@@ -7,6 +7,7 @@ import { register } from "@/lib/api/user/auth.api";
 import { FiEye, FiEyeOff } from "react-icons/fi";
 import { Button, Input } from "@/components/ui";
 import { getApiError } from "@/lib/utils/errorHandler";
+import { shardaEmailSchema } from "@/lib/validators/auth.zod";
 
 const RegisterForm = () => {
   const router = useRouter();
@@ -62,8 +63,9 @@ const RegisterForm = () => {
       return;
     }
 
-    if (!email.trim().toLowerCase().endsWith("@ug.sharda.ac.in")) {
-      toast.error("Please use your Sharda email");
+    const parsedEmail = shardaEmailSchema.safeParse(email);
+    if (!parsedEmail.success) {
+      toast.error(parsedEmail.error.issues[0].message);
       return;
     }
 
@@ -95,8 +97,8 @@ const RegisterForm = () => {
     setLoading(true);
 
     try {
-      const response = await register({ name, username, email, password, confirmPassword });
-      sessionStorage.setItem("verifyEmail", email);
+      const response = await register({ name, username, email: parsedEmail.data, password, confirmPassword });
+      sessionStorage.setItem("verifyEmail", parsedEmail.data);
       toast.success(
         response.data?.message ||
           "Account created. Verify your email within 24 hours to keep your account.",
@@ -175,8 +177,11 @@ const RegisterForm = () => {
               type="email"
               value={formData.email}
               onChange={handleChange}
-              placeholder="yourname@ug.sharda.ac.in"
+              placeholder="yourname@sharda.ac.in"
             />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Use @sharda.ac.in or any university subdomain, such as @ug.sharda.ac.in or @pg.sharda.ac.in. Email verification is required to sign in.
+            </p>
           </div>
 
           <div>

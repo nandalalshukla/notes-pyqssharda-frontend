@@ -46,7 +46,7 @@ runInNewContext(outputText, {
 const { Modal } = exports;
 
 const { create } = require("zustand");
-const user = { _id: "author", username: "Student", role: "user" };
+const user = { _id: "author", username: "Student", role: "user", isEmailVerified: true };
 const auth = create(() => ({ user, authInitialized: true, authLoading: false }));
 const social = create(() => ({
   feed: [], userPosts: new Map(), followStats: new Map(), isLoading: false,

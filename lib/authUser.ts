@@ -9,7 +9,8 @@ export type AuthUserPayload = Omit<User, "_id"> & {
 export function normalizeAuthUser(
   user: AuthUserPayload | null | undefined,
 ): User | null {
-  if (!user) return null;
+  // A successful HTTP response or persisted user alone cannot establish auth.
+  if (!user || user.isEmailVerified !== true) return null;
   const userId = user._id || user.id;
   if (!userId) return null;
   return { ...user, _id: userId };

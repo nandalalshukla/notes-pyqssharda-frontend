@@ -7,6 +7,8 @@ import { verifyEmail, resendOtp } from "@/lib/api/user/auth.api";
 import useAuthStore from "@/stores/user/authStore";
 import { getApiError, getErrorMessage } from "@/lib/utils/errorHandler";
 import { Button, Input } from "@/components/ui";
+import { verifyEmailSchema } from "@/lib/validators/auth.zod";
+import { safeAuthReturnTo } from "@/lib/authRedirect";
 
 const subscribeToSessionStorage = () => () => {};
 const getStoredVerificationEmail = () =>
@@ -38,17 +40,18 @@ const VerifyEmailForm = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!otp.trim()) {
-      toast.error("Please enter the OTP");
+    if (loading) return;
+    if (!email) return;
+    const parsed = verifyEmailSchema.safeParse({ email, otp });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0].message);
       return;
     }
-
-    if (!email) return;
 
     setLoading(true);
 
     try {
-      const res = await verifyEmail({ email, otp });
+      const res = await verifyEmail(parsed.data);
       const user = res.data?.data?.user;
 
       // Verifying the OTP signs the user in — the server issued the
@@ -68,10 +71,7 @@ const VerifyEmailForm = () => {
         toast.success("Email verified — you're all set 🎉");
         const returnTo = sessionStorage.getItem("authReturnTo");
         sessionStorage.removeItem("authReturnTo");
-        const safeReturnTo = returnTo?.startsWith("/") && !returnTo.startsWith("//")
-          ? returnTo
-          : "/";
-        router.replace(safeReturnTo);
+        router.replace(safeAuthReturnTo(returnTo));
       } else {
         // No user in the payload means the session didn't come back for
         // some reason; falling back to the login screen is the safe
@@ -94,7 +94,7 @@ const VerifyEmailForm = () => {
       // usually a stale tab, or a second submit of the same OTP. Sending
       // them to login (which will now accept them) beats stranding them on
       // a form whose only button will keep failing.
-      if (message.toLowerCase().includes("already verified")) {
+      if (apiError.code === "EMAIL_ALREADY_VERIFIED") {
         sessionStorage.removeItem("verifyEmail");
         toast.success("Your email is already verified — just sign in");
         router.push("/auth/login");
@@ -185,6 +185,7 @@ const VerifyEmailForm = () => {
           <p className="rounded-lg border border-border bg-muted px-4 py-2 text-center text-xs text-muted-foreground">
             Check your spam folder if you did not receive the code. Codes
             expire after 10 minutes; your registration expires after 24 hours.
+            {" "}Each code allows up to five attempts. If needed, request a new code after one minute.
           </p>
           <p className="text-center text-xs text-muted-foreground">
             If your registration has expired,{" "}

@@ -61,6 +61,10 @@ const useAuthStore = create<AuthState>()(
       login: async (data) => {
         const res = await login(data);
         const user = normalizeAuthUser(res.data.data.user);
+        if (!user) {
+          set({ user: null, isAuthenticated: false, lastLoginTime: null, authLoading: false, authInitialized: true });
+          throw new Error("Please verify your email before logging in");
+        }
         set({
           user,
           isAuthenticated: Boolean(user),
@@ -72,6 +76,10 @@ const useAuthStore = create<AuthState>()(
 
       completeEmailVerification: (payload) => {
         const user = normalizeAuthUser(payload);
+        if (!user) {
+          set({ user: null, isAuthenticated: false, lastLoginTime: null, authLoading: false, authInitialized: true });
+          throw new Error("Email verification was not confirmed. Please try again.");
+        }
         set({
           user,
           isAuthenticated: Boolean(user),

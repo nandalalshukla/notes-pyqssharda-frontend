@@ -9,13 +9,15 @@ export const passwordSchema = z
 
 export const shardaEmailSchema = z
   .string()
-  .email("Invalid email format")
   .trim()
   .toLowerCase()
+  .max(254, "Email must not exceed 254 characters")
+  .email("Invalid email format")
   .refine((email) => {
     const domain = email.split("@")[1];
-    return domain === "ug.sharda.ac.in";
-  }, "Only Sharda University student emails (ug.sharda.ac.in) are allowed");
+    // Only the root or valid DNS subdomains; reject lookalike suffixes.
+    return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*sharda\.ac\.in$/.test(domain ?? "");
+  }, "Only Sharda University emails (sharda.ac.in or its subdomains) are allowed");
 
 /**
  * Registration Schema
@@ -84,7 +86,7 @@ export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
  */
 export const verifyEmailSchema = z.object({
   email: shardaEmailSchema,
-  otp: z.string().min(1, "OTP is required"),
+  otp: z.string().trim().regex(/^\d{6}$/, "OTP must be 6 digits"),
 });
 
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
