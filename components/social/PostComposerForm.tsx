@@ -135,13 +135,13 @@ function MediaGrid({
               alt={`Media ${idx}`}
               width={200}
               height={200}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain"
             />
           ) : item.kind === "video" ? (
             <>
               <video
                 src={item.preview}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-contain"
               />
               <div className="absolute inset-0 flex items-center justify-center bg-black/20 transition-colors group-hover:bg-black/40">
                 <FiVideo className="text-white" size={32} />

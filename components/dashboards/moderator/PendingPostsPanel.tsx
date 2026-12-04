@@ -197,7 +197,7 @@ export default function PendingPostsPanel({
                               alt={`Attachment ${idx + 1}`}
                               fill
                               sizes="96px"
-                              className="object-cover"
+                              className="bg-muted object-contain"
                             />
                           </a>
                         ) : (

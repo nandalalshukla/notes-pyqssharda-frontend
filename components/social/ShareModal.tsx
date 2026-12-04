@@ -113,7 +113,7 @@ export default function ShareModal({ isOpen, onClose, post, authorName }: ShareM
               alt=""
               width={64}
               height={64}
-              className="h-16 w-16 shrink-0 rounded-lg object-cover"
+              className="h-16 w-16 shrink-0 rounded-lg bg-muted object-contain"
             />
           ) : post.files && post.files.length > 0 ? (
             <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">

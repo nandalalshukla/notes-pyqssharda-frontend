@@ -199,7 +199,7 @@ export default function ReportTargetModal({
                         width={640}
                         height={360}
                         unoptimized
-                        className="max-h-64 w-full rounded-lg object-cover"
+                        className="h-auto max-h-64 w-full rounded-lg object-contain"
                       />
                     ) : null,
                   )}

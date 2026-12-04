@@ -11,7 +11,7 @@ const dom = new JSDOM("<!doctype html><html><body><main id='root'></main></body>
   url: "http://localhost/",
   pretendToBeVisual: true,
 });
-for (const name of ["window", "document", "navigator", "HTMLElement", "HTMLButtonElement", "HTMLInputElement", "HTMLIFrameElement", "HTMLFieldSetElement", "HTMLLegendElement", "Node", "NodeFilter", "Element", "DocumentFragment", "MutationObserver", "Event", "MouseEvent", "KeyboardEvent", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame"]) {
+for (const name of ["window", "document", "navigator", "HTMLElement", "HTMLVideoElement", "HTMLButtonElement", "HTMLInputElement", "HTMLIFrameElement", "HTMLFieldSetElement", "HTMLLegendElement", "Node", "NodeFilter", "Element", "DocumentFragment", "MutationObserver", "Event", "MouseEvent", "KeyboardEvent", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame"]) {
   Object.defineProperty(globalThis, name, { configurable: true, value: dom.window[name] });
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -66,7 +66,7 @@ function loadSource(filename) {
     if (id === "@/stores/user/authStore") return { __esModule: true, default: auth };
     if (id === "@/stores/social/social.store") return { useSocialStore: social };
     if (id === "next/navigation") return { useRouter: () => ({ push() {} }) };
-    if (id === "next/image") return { __esModule: true, default: ({ priority, fill, ...props }) => React.createElement("img", props) };
+    if (id === "next/image") return { __esModule: true, default: (props) => React.createElement("img", Object.fromEntries(Object.entries(props).filter(([name]) => !["priority", "fill", "unoptimized"].includes(name)))) };
     if (id === "next/dynamic") return { __esModule: true, default: (loader) => React.lazy(loader) };
     if (id.startsWith("@/") || id.startsWith(".")) {
       let resolved = id.startsWith("@/") ? new URL(id.slice(2), base).pathname : path.resolve(path.dirname(filename), id);
@@ -173,5 +173,82 @@ test("post actions wait for session resolution and preserve other-author and ano
   } finally {
     await act(async () => root.unmount());
     auth.setState({ user, authInitialized: true, authLoading: false });
+  }
+});
+
+test("post attachments open the selected media, skip documents and navigate photos and videos", async () => {
+  const PostCard = loadSource(decodeURIComponent(new URL("../components/social/PostCard.tsx", import.meta.url).pathname.slice(1))).default;
+  const root = createRoot(document.getElementById("root"));
+  const files = ["https://example.com/portrait.jpg", "https://example.com/notes.pdf", "https://example.com/wide.PNG?version=2", "https://example.com/clip.webm#video"];
+  const post = { _id: "media-post", content: "Mixed attachments", type: "general", author: user, createdAt: new Date().toISOString(), files, likes: 0, commentCount: 0 };
+  try {
+    await act(async () => root.render(React.createElement(React.Suspense, { fallback: null }, React.createElement(PostCard, { post }))));
+    const opener = document.querySelector('[aria-label="Open photo 3 in fullscreen"]');
+    assert.ok(opener, "image URLs with query parameters are supported");
+    opener.focus();
+    await act(async () => opener.click());
+    let dialog = document.querySelector('[role="dialog"]');
+    assert.ok(dialog);
+    assert.equal(dialog.querySelector("img").getAttribute("src"), files[2]);
+    assert.match(dialog.textContent, /Photo 2 of 3/);
+    await act(async () => dialog.querySelector('[aria-label="Next attachment"]').click());
+    assert.equal(dialog.querySelector("video").getAttribute("src"), files[3]);
+    assert.equal(dialog.querySelector("video").controls, true);
+    assert.equal(dialog.querySelector("video").autoplay, true);
+    await act(async () => dialog.querySelector('[aria-label="Next attachment"]').click());
+    assert.equal(dialog.querySelector("video"), null, "navigation unmounts video playback");
+    assert.equal(dialog.querySelector("img").getAttribute("src"), files[0]);
+    await act(async () => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    assert.equal(dialog.querySelector("img").getAttribute("src"), files[2]);
+    await act(async () => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    assert.equal(document.querySelector('[role="dialog"]'), null);
+    assert.equal(document.activeElement, opener, "closing restores focus to the selected thumbnail");
+    await act(async () => document.querySelector('[aria-label="Open video 4 in fullscreen"]').click());
+    dialog = document.querySelector('[role="dialog"]');
+    assert.equal(dialog.querySelector("video").getAttribute("src"), files[3]);
+    await act(async () => dialog.querySelector('[aria-label="Close media viewer"]').click());
+    assert.equal(document.querySelector('[role="dialog"]'), null);
+  } finally { await act(async () => root.unmount()); }
+});
+
+test("media viewer supports swipe navigation, native fullscreen and load errors", async () => {
+  const PostMediaViewer = loadSource(decodeURIComponent(new URL("../components/social/PostMediaViewer.tsx", import.meta.url).pathname.slice(1))).default;
+  const root = createRoot(document.getElementById("root"));
+  const items = [{ src: "https://example.com/portrait.jpg", type: "image", fileIndex: 0 }, { src: "https://example.com/wide.jpg", type: "image", fileIndex: 1 }];
+  let closeCount = 0;
+  try {
+    await act(async () => root.render(React.createElement(PostMediaViewer, { items, initialIndex: 0, onClose: () => closeCount++ })));
+    const dialog = document.querySelector('[role="dialog"]');
+    const panel = dialog.querySelector("header").parentElement;
+    const stage = dialog.querySelector("img").parentElement;
+    const touch = (type, x, y) => {
+      const event = new Event(type, { bubbles: true });
+      Object.defineProperty(event, type === "touchstart" ? "touches" : "changedTouches", { value: [{ clientX: x, clientY: y }] });
+      return event;
+    };
+    await act(async () => {
+      stage.dispatchEvent(touch("touchstart", 250, 200));
+      stage.dispatchEvent(touch("touchend", 100, 205));
+    });
+    assert.equal(dialog.querySelector("img").getAttribute("src"), items[1].src);
+    panel.requestFullscreen = async () => {
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: panel });
+      document.dispatchEvent(new Event("fullscreenchange"));
+    };
+    document.exitFullscreen = async () => {
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null });
+      document.dispatchEvent(new Event("fullscreenchange"));
+    };
+    await act(async () => dialog.querySelector('[aria-label="Enter fullscreen"]').click());
+    assert.ok(dialog.querySelector('[aria-label="Exit fullscreen"]'));
+    await act(async () => dialog.querySelector("img").dispatchEvent(new Event("error")));
+    assert.match(dialog.querySelector('[role="alert"]').textContent, /couldn't be loaded/);
+    await act(async () => dialog.querySelector('[aria-label="Close media viewer"]').click());
+    assert.equal(closeCount, 1);
+    assert.equal(document.fullscreenElement, null);
+  } finally {
+    await act(async () => root.unmount());
+    delete document.fullscreenElement;
+    delete document.exitFullscreen;
   }
 });

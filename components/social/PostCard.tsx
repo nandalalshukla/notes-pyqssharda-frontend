@@ -19,6 +19,7 @@ import {
   FiEyeOff,
   FiCheckCircle,
   FiRotateCcw,
+  FiPlay,
 } from "react-icons/fi";
 import { FaHeart } from "react-icons/fa";
 import toast from "react-hot-toast";
@@ -33,6 +34,7 @@ import { resolvePostTypeMeta } from "./postMeta";
 import { Avatar, Badge } from "@/components/ui";
 import MentionText from "./MentionText";
 import { getLoginUrl } from "@/lib/authRedirect";
+import { getPostMediaType, type PostMediaItem } from "@/lib/utils/postMedia";
 
 // Interaction-only modals: only needed after a click, so keep them out of
 // PostCard's (list-rendered) initial bundle.
@@ -41,6 +43,7 @@ const EditPostModal = dynamic(() => import("./EditPostModal"));
 const LikesModal = dynamic(() => import("./LikesModal"));
 const ReportModal = dynamic(() => import("./ReportModal"));
 const ShareModal = dynamic(() => import("./ShareModal"));
+const PostMediaViewer = dynamic(() => import("./PostMediaViewer"));
 const ConfirmationDialog = dynamic(
   () => import("@/components/shared/ConfirmationDialog"),
 );
@@ -131,7 +134,14 @@ export default function PostCard({
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareMounted, setShareMounted] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
-  const [doubleTapLikeAnimation, setDoubleTapLikeAnimation] = useState(false);
+  const [selectedMediaIndex, setSelectedMediaIndex] = useState<number | null>(null);
+  const viewableMedia = useMemo<PostMediaItem[]>(
+    () => (post.files ?? []).flatMap((src, fileIndex) => {
+      const type = getPostMediaType(src);
+      return type === "file" ? [] : [{ src, type, fileIndex }];
+    }),
+    [post.files],
+  );
   const [reportModal, setReportModal] = useState({
     isOpen: false,
     targetType: "post" as "post" | "comment" | "user",
@@ -162,8 +172,6 @@ export default function PostCard({
     }
     return getAuthorFollowStatus(post) ?? false;
   });
-
-  const lastTapRef = React.useRef<number>(0);
 
   // Get the current post from feed to ensure state is in sync with store
   const currentPost = useMemo(() => {
@@ -246,23 +254,6 @@ export default function PostCard({
     // "like, actually no, unlike". Failures still surface, via the store.
     togglePostLike(post._id);
   }, [post._id, user, togglePostLike, router]);
-
-  const handleDoubleTap = useCallback(async () => {
-    const now = Date.now();
-    const DOUBLE_TAP_DELAY = 300;
-
-    if (now - lastTapRef.current < DOUBLE_TAP_DELAY) {
-      // Double tap detected
-      if (!isLiked) {
-        setDoubleTapLikeAnimation(true);
-        setTimeout(() => setDoubleTapLikeAnimation(false), 600);
-        handleLike();
-      }
-      lastTapRef.current = 0;
-    } else {
-      lastTapRef.current = now;
-    }
-  }, [isLiked, handleLike]);
 
   const handleComment = useCallback(() => {
     setShowComments(true);
@@ -609,56 +600,57 @@ export default function PostCard({
               className={`grid gap-2 rounded-xl overflow-hidden ${
                 post.files.length === 1
                   ? "grid-cols-1"
-                  : post.files.length === 2
-                    ? "grid-cols-2"
-                    : post.files.length === 3
-                      ? "grid-cols-3"
-                      : "grid-cols-2 sm:grid-cols-3"
+                  : "grid-cols-2"
               }`}
-              onDoubleClick={handleDoubleTap}
             >
-              {post.files.map((file, idx) => (
+              {post.files.map((file, idx, files) => (
                 <div
-                  key={idx}
-                  className="group/media relative aspect-square cursor-pointer overflow-hidden rounded-lg bg-muted"
-                  onDoubleClick={handleDoubleTap}
+                  key={`${file}-${idx}`}
+                  className={`relative flex items-center justify-center overflow-hidden rounded-lg bg-muted ${files.length > 1 && files.length % 2 !== 0 && idx === 0 ? "col-span-2" : ""}`}
                 >
-                  {file.match(/\.(jpg|jpeg|png|gif|webp)$/i) ? (
-                    <>
+                  {getPostMediaType(file) === "image" ? (
+                    <button
+                      type="button"
+                      aria-label={`Open photo ${idx + 1} in fullscreen`}
+                      onClick={() => setSelectedMediaIndex(viewableMedia.findIndex((item) => item.fileIndex === idx))}
+                      className="relative block w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
                       <Image
                         src={file}
                         alt={`Post media ${idx + 1}`}
-                        width={400}
-                        height={400}
-                        className="w-full h-full object-cover group-hover/media:scale-105 transition-transform duration-300"
+                        width={1200}
+                        height={1200}
+                        sizes="(max-width: 640px) 100vw, 640px"
+                        className="h-auto max-h-[75vh] w-full object-contain"
                         priority={idx === 0}
                       />
-                      <div className="absolute inset-0 bg-black opacity-0 group-hover/media:opacity-10 transition-opacity" />
-
-                      {/* Double-tap like animation */}
-                      {doubleTapLikeAnimation && idx === 0 && (
-                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                          <div className="animate-bounce">
-                            <FaHeart
-                              size={80}
-                              className="text-white drop-shadow-lg fill-current"
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  ) : file.match(/\.mp4$/i) ? (
-                    <video
-                      src={file}
-                      controls
-                      className="w-full h-full object-cover"
-                    />
+                    </button>
+                  ) : getPostMediaType(file) === "video" ? (
+                    <button
+                      type="button"
+                      aria-label={`Open video ${idx + 1} in fullscreen`}
+                      onClick={() => setSelectedMediaIndex(viewableMedia.findIndex((item) => item.fileIndex === idx))}
+                      className="relative block w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                      <video
+                        src={file}
+                        preload="metadata"
+                        muted
+                        playsInline
+                        className="pointer-events-none h-auto max-h-[75vh] w-full object-contain"
+                      />
+                      <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                        <span className="flex size-14 items-center justify-center rounded-full bg-black/60 text-white">
+                          <FiPlay size={26} aria-hidden="true" />
+                        </span>
+                      </span>
+                    </button>
                   ) : (
                     <a
                       href={file}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex h-full items-center justify-center bg-gradient-to-br from-secondary to-secondary-hover transition-colors hover:opacity-80"
+                      className="flex aspect-square w-full items-center justify-center bg-gradient-to-br from-secondary to-secondary-hover transition-colors hover:opacity-80"
                     >
                       <span className="text-sm font-semibold text-foreground">
                         File
@@ -808,6 +800,14 @@ export default function PostCard({
           )}
         </div>
       </div>
+
+      {selectedMediaIndex !== null && (
+        <PostMediaViewer
+          items={viewableMedia}
+          initialIndex={selectedMediaIndex}
+          onClose={() => setSelectedMediaIndex(null)}
+        />
+      )}
 
       {/* Comments Modal */}
       <CommentsModal
