@@ -51,7 +51,7 @@ test("presence switches between guest and authenticated endpoints while preservi
       calls.push({ url, body }); return { data: { data: { onlineNow: 3, totalPageViews: 100 } } };
     } }),
     "@/lib/siteMetrics": { publishSiteMetrics: (value) => metrics.push(value) },
-  }, { ...b, crypto: { randomUUID } });
+  }, { ...b, crypto: { randomUUID }, AbortController });
 
   Heartbeat();
   let cleanup = effect();

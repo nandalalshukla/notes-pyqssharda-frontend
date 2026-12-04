@@ -79,12 +79,28 @@ export default function OnlineUsersPanel() {
   return <div className="mt-8 space-y-6">
     <SectionCard
       title={`Online Users${data ? ` (${data.pagination.total})` : ""}`}
-      description="Signed-in accounts seen in the last 90 seconds. Each account appears once across devices. Guests have no email and are excluded. Refreshes every 15 seconds."
+      description="Signed-in accounts seen on this website in the last 90 seconds. Each account appears once across devices. Refreshes every 15 seconds."
       icon={<Activity size={20} />}
       onRefresh={() => setRefresh((value) => value + 1)}
       isLoading={isLoading}
     >
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : <>
+        {data?.summary && <div className="mb-5 space-y-3">
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {[
+              ["Connected browsers", data.summary.onlineBrowsers],
+              ["Signed-in accounts", data.summary.onlineAccounts],
+              ["Browsers without account identity", data.summary.unidentifiedBrowsers],
+            ].map(([label, value]) => <div key={label} className="rounded-xl border border-border bg-secondary/40 p-4">
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="mt-1 text-2xl font-semibold text-foreground">{value}</dd>
+            </div>)}
+          </dl>
+          <p className="text-sm text-muted-foreground">
+            The public online count measures browsers, including guests and multiple devices.
+            Emails below belong to verified signed-in accounts. Browsers without an account identity cannot be matched to an email.
+          </p>
+        </div>}
         {data && <p className="mb-4 text-sm text-muted-foreground" aria-live="polite">
           Updated {new Date(data.asOf).toLocaleTimeString()}
         </p>}
@@ -99,7 +115,7 @@ export default function OnlineUsersPanel() {
         />
         {data && data.pagination.totalPages > 1 && <div className="mt-5 flex items-center justify-center gap-3">
           <Button variant="outline" size="sm" disabled={page <= 1 || isLoading} onClick={() => setPage((value) => value - 1)}>Previous</Button>
-          <span className="text-sm text-muted-foreground">Page {page} of {data.pagination.totalPages}</span>
+          <span className="text-sm text-muted-foreground">Page {data.pagination.page} of {data.pagination.totalPages}</span>
           <Button variant="outline" size="sm" disabled={!data.pagination.hasMore || isLoading} onClick={() => setPage((value) => value + 1)}>Next</Button>
         </div>}
       </>}

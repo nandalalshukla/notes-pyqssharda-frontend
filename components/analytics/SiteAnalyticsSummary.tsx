@@ -32,7 +32,7 @@ export default function SiteAnalyticsSummary() {
               ? `${metrics.onlineNow} currently online`
               : "Online visitor count loading"
           }
-          title="Visitors active in the last 90 seconds"
+          title="Browsers connected in the last 90 seconds, including guests"
           className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 sm:gap-2 sm:px-3 sm:py-2 sm:text-sm"
         >
           <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.35)]" />

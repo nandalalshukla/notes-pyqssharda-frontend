@@ -13,6 +13,12 @@ export interface OnlineUser {
 export interface OnlineUsersResponse {
   success: boolean;
   users: OnlineUser[];
+  summary?: {
+    onlineBrowsers: number;
+    onlineAccounts: number;
+    identifiedBrowsers: number;
+    unidentifiedBrowsers: number;
+  };
   pagination: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean };
   asOf: string;
 }

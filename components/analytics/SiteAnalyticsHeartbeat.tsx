@@ -41,15 +41,19 @@ export default function SiteAnalyticsHeartbeat() {
 
   useEffect(() => {
     let mounted = true;
+    let inFlight = false;
+    const controller = new AbortController();
     const browserId = getBrowserId();
     const pageViewId = getPageViewId(pathname);
 
     const pulse = async () => {
+      if (inFlight || !mounted) return;
+      inFlight = true;
       try {
         const response = await api.post(
           userId ? "/social/analytics/pulse/authenticated" : "/social/analytics/pulse",
           { browserId, pageViewId },
-          { timeout: 8_000 },
+          { timeout: 15_000, signal: controller.signal },
         );
         const data = response.data?.data;
         if (
@@ -65,6 +69,8 @@ export default function SiteAnalyticsHeartbeat() {
       } catch {
         // Analytics are best-effort; feed navigation must work if the
         // metrics endpoint is unavailable or a request is rate limited.
+      } finally {
+        inFlight = false;
       }
     };
 
@@ -77,6 +83,7 @@ export default function SiteAnalyticsHeartbeat() {
 
     return () => {
       mounted = false;
+      controller.abort();
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
