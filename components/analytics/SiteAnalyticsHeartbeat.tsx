@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import api from "@/lib/api/axios";
 import { publishSiteMetrics } from "@/lib/siteMetrics";
+import useAuthStore from "@/stores/user/authStore";
 
 const HEARTBEAT_INTERVAL_MS = 45_000;
 let fallbackBrowserId: string | null = null;
@@ -36,6 +37,7 @@ const getBrowserId = () => {
 
 export default function SiteAnalyticsHeartbeat() {
   const pathname = usePathname();
+  const userId = useAuthStore((state) => state.user?._id);
 
   useEffect(() => {
     let mounted = true;
@@ -45,7 +47,7 @@ export default function SiteAnalyticsHeartbeat() {
     const pulse = async () => {
       try {
         const response = await api.post(
-          "/social/analytics/pulse",
+          userId ? "/social/analytics/pulse/authenticated" : "/social/analytics/pulse",
           { browserId, pageViewId },
           { timeout: 8_000 },
         );
@@ -78,7 +80,7 @@ export default function SiteAnalyticsHeartbeat() {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  }, [pathname]);
+  }, [pathname, userId]);
 
   return null;
 }

@@ -11,6 +11,7 @@ import { DashboardLayout } from "@/components/dashboards/DashboardLayout";
 import { StatsGrid } from "@/components/dashboards/StatCard";
 import OverviewPanel from "@/components/dashboards/admin/OverviewPanel";
 import UsersPanel from "@/components/dashboards/admin/UsersPanel";
+import OnlineUsersPanel from "@/components/dashboards/admin/OnlineUsersPanel";
 import ContentPanel from "@/components/dashboards/admin/ContentPanel";
 import ModsPanel from "@/components/dashboards/admin/ModsPanel";
 import RequestsPanel from "@/components/dashboards/admin/RequestsPanel";
@@ -227,6 +228,11 @@ export default function AdminDashboard() {
       badge: userCounts?.inactive ?? 0,
     },
     {
+      id: "online",
+      label: "Online Users",
+      icon: <Activity size={20} />,
+    },
+    {
       id: "mods",
       label: "Moderators",
       icon: <UserCheck size={20} />,
@@ -260,6 +266,8 @@ export default function AdminDashboard() {
       {activeNav === "overview" && <OverviewPanel users={users} mods={mods} />}
 
       {activeNav === "content" && <ContentPanel />}
+
+      {activeNav === "online" && <OnlineUsersPanel />}
 
       {activeNav === "users" && (
         <UsersPanel

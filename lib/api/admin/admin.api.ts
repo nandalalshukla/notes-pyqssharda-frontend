@@ -1,6 +1,29 @@
 import api from "../axios";
 
 // --- Users Management ---
+export interface OnlineUser {
+  _id: string;
+  name: string;
+  email: string;
+  username: string;
+  role: "user" | "mod" | "admin";
+  lastSeenAt: string;
+}
+
+export interface OnlineUsersResponse {
+  success: boolean;
+  users: OnlineUser[];
+  pagination: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean };
+  asOf: string;
+}
+
+export const getOnlineUsers = async (page = 1, signal?: AbortSignal) => {
+  const response = await api.get<OnlineUsersResponse>("/admin/users/online", {
+    params: { page, limit: 50 }, signal, timeout: 10_000,
+  });
+  return response.data;
+};
+
 export const getAllUsers = async (params: { page?: number; limit?: number; query?: string; isActive?: boolean } = {}) => {
   const response = await api.get("/admin/users", { params });
   return response.data;
