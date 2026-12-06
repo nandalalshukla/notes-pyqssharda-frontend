@@ -88,6 +88,7 @@ For Cloudflare Git integration:
 
 | Setting | Value |
 | --- | --- |
+| Worker name | `notes-pyqssharda-frontend`; must match both `name` and the `WORKER_SELF_REFERENCE` service in `wrangler.jsonc` |
 | Root directory | `notesandpyqsharda-frontend` (or repo root if the frontend is its own repo) |
 | Build command | `pnpm build:cloudflare && pnpm check:cloudflare` |
 | Deploy command | `pnpm exec opennextjs-cloudflare deploy` |

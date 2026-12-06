@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "sharda-social",
+  "name": "notes-pyqssharda-frontend",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-06",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -9,7 +9,7 @@
     "binding": "ASSETS"
   },
   "services": [
-    { "binding": "WORKER_SELF_REFERENCE", "service": "sharda-social" }
+    { "binding": "WORKER_SELF_REFERENCE", "service": "notes-pyqssharda-frontend" }
   ],
   "r2_buckets": [
     { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "sharda-social-cache" }
