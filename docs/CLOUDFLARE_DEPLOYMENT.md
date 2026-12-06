@@ -78,9 +78,14 @@ deployed Worker's Variables and Secrets:
 | `BACKEND_ORIGIN` | The existing production backend's HTTPS origin, without `/api/v1` or a trailing slash |
 | `DEPLOY_ENV` | `production` for live; `preview` for staging |
 
-`BACKEND_ORIGIN` is required at build time because it is baked into the
-`/api/proxy/*` rewrite. It is also used at runtime by server authentication and
-metadata requests. The checked-in example and local `.env` use localhost;
+The API proxy at `app/api/proxy/[...path]/route.ts` reads `BACKEND_ORIGIN` at
+runtime and derives the upstream Host from the backend URL. It streams request
+and response bodies and preserves separate auth cookies. This replaces the
+external rewrite that could forward the frontend Host and cause Cloudflare 1003.
+For the existing backend use `https://notes-pyqssharda-backend.onrender.com`.
+Store the runtime value as a Worker secret. `keep_vars: true` also preserves
+runtime plain-text variables configured in the dashboard during deployment.
+Set it for builds too, for server-side build work. The checked-in example and local `.env` use localhost;
 that value will not work on a deployed Worker. Backend API keys, database
 credentials and payment secrets remain on the backend.
 

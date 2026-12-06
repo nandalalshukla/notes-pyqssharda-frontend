@@ -3,8 +3,8 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import { getLoginUrl } from "@/lib/authRedirect";
 
-// Same-origin path, proxied to the real backend by the rewrite in
-// next.config.ts — see the comment there for why this can't be the
+// Same-origin path, proxied by app/api/proxy/[...path]/route.ts using native
+// fetch — see next.config.ts for why this can't be the
 // backend's own (cross-site) URL directly.
 const api = axios.create({
   baseURL: "/api/proxy",
