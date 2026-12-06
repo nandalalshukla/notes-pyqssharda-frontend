@@ -6,7 +6,9 @@ import { NextResponse, type NextRequest } from "next/server";
  * Authorization is performed in the server layout against the backend;
  * this proxy only forwards routing context.
  */
-export function proxy(request: NextRequest) {
+// This only uses Web APIs. Keep the Edge middleware convention because
+// OpenNext's Node.js proxy/middleware support is experimental on Workers.
+export function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(
     "x-app-pathname",

@@ -10,6 +10,7 @@
 // Match the existing live hosting redirect. Preview URLs never become canonicals.
 export const SITE_URL = "https://www.sharda.social";
 export const IS_PREVIEW =
+  process.env.DEPLOY_ENV === "preview" ||
   process.env.VERCEL_ENV === "preview" ||
   process.env.NEXT_PUBLIC_VERCEL_ENV === "preview";
 

@@ -5,6 +5,10 @@
   "scripts": {
     "dev": "next dev -p 3100",
     "build": "next build",
+    "build:cloudflare": "node scripts/build-cloudflare.mjs",
+    "check:cloudflare": "node scripts/check-cloudflare.mjs && wrangler deploy --dry-run --outdir .wrangler/deploy-check",
+    "preview:cloudflare": "pnpm build:cloudflare && opennextjs-cloudflare preview",
+    "deploy:cloudflare": "pnpm build:cloudflare && pnpm check:cloudflare && opennextjs-cloudflare deploy",
     "start": "next start",
     "lint": "eslint",
     "seo:verify": "node scripts/verify-seo.mjs"
@@ -12,19 +16,20 @@
   "dependencies": {
     "@headlessui/react": "^2.2.10",
     "@hookform/resolvers": "^5.2.2",
+    "@opennextjs/cloudflare": "1.20.20",
     "@vercel/analytics": "^2.0.1",
-    "axios": "^1.13.2",
+    "axios": "^1.22.0",
     "clsx": "^2.1.1",
     "lucide-react": "^1.16.0",
-    "next": "16.2.4",
+    "next": "16.4.6",
     "next-themes": "^0.4.6",
     "react": "19.2.5",
-    "react-dom": "18.3.1",
+    "react-dom": "19.2.5",
     "react-hook-form": "^7.74.0",
     "react-hot-toast": "^2.6.0",
     "react-icons": "^5.5.0",
     "tailwind-merge": "^3.6.0",
-    "zod": "^4.3.6",
+    "zod": "^4.6.7",
     "zustand": "^5.0.9"
   },
   "devDependencies": {
@@ -34,10 +39,11 @@
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.0.10",
+    "eslint-config-next": "16.4.6",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "4.171.0"
   },
   "packageManager": "pnpm@10.28.0+sha512.05df71d1421f21399e053fde567cea34d446fa02c76571441bfc1c7956e98e363088982d940465fd34480d4d90a0668bc12362f8aa88000a64e83d0b0e47be48"
 }

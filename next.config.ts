@@ -28,9 +28,6 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  outputFileTracingIncludes: {
-    "/library/resource/file": ["./private-resources/**/*"],
-  },
   async redirects() {
     return [
       {
@@ -48,7 +45,7 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    const preview = process.env.VERCEL_ENV === "preview" || process.env.NEXT_PUBLIC_VERCEL_ENV === "preview";
+    const preview = process.env.DEPLOY_ENV === "preview" || process.env.VERCEL_ENV === "preview" || process.env.NEXT_PUBLIC_VERCEL_ENV === "preview";
     return [
       { source: "/api/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       ...(preview ? [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }] : []),

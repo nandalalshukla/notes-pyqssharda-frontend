@@ -41,7 +41,7 @@ const NOTES2_DATA_2024_25 = [
     year: "2024-25",
     src: [
       "/Notes/BtechCS/2ndsem/Unit 1 MATH145 Probability.pdf",
-      "/Notes/BtechCS/2ndsem/Unit 2.1 MTH145 Probability.pdf",
+      // Unit 2.1 is omitted until its empty source PDF is replaced.
       "/Notes/BtechCS/2ndsem/Unit 2.2 MTH145 Probability.pdf",
       "/Notes/BtechCS/2ndsem/Unit 3 MTH145 Probability.pdf",
       "/Notes/BtechCS/2ndsem/Unit 4 MTH145 Probability.pdf",

@@ -1,7 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { basename, isAbsolute, relative, resolve } from "node:path";
 import { NextRequest } from "next/server";
-import { getServerAuthStatus } from "@/lib/server/auth";
+import { getServerAuthCookies, getServerAuthStatus } from "@/lib/server/auth";
 import { contentDisposition } from "@/lib/server/contentDisposition";
 
 export const runtime = "nodejs";
@@ -37,30 +35,53 @@ export async function GET(request: NextRequest) {
     return new Response("Resource not found", { status: 404 });
   }
 
-  const resourceRoot = resolve(process.cwd(), "private-resources", type === "notes" ? "Notes" : "Syllabus");
-  const filePath = resolve(resourceRoot, ...segments);
-  const fromRoot = relative(resourceRoot, filePath);
-  if (fromRoot.startsWith("..") || isAbsolute(fromRoot)) {
-    return new Response("Resource not found", { status: 404 });
-  }
-
-  let file: Buffer;
+  const { accessToken } = await getServerAuthCookies();
+  const origin = (process.env.BACKEND_ORIGIN || "http://localhost:5000").replace(/\/$/, "");
+  const query = new URLSearchParams({ type: type!, src });
+  if (request.nextUrl.searchParams.get("download") === "1") query.set("download", "1");
+  let upstream: Response;
   try {
-    file = await readFile(filePath);
+    const range = request.headers.get("range");
+    upstream = await fetch(`${origin}/api/v1/resources/library-file?${query}`, {
+      headers: {
+        Cookie: `accessToken=${encodeURIComponent(accessToken || "")}`,
+        ...(range ? { Range: range } : {}),
+      },
+      cache: "no-store",
+      signal: request.signal,
+    });
   } catch {
-    return new Response("Resource not found", { status: 404 });
+    return new Response("Resource unavailable", {
+      status: 503,
+      headers: { "Cache-Control": "private, no-store" },
+    });
   }
-
-  const filename = basename(filePath).replace(/[\r\n"\\]/g, "_");
+  if (upstream.status === 401 || upstream.status === 403) {
+    const returnTo = `/library/resource?type=${type}&src=${encodeURIComponent(src)}`;
+    return Response.redirect(new URL(`/auth/login?next=${encodeURIComponent(returnTo)}`, request.url), 303);
+  }
   const wantsDownload = request.nextUrl.searchParams.get("download") === "1";
-  return new Response(new Uint8Array(file), {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Length": String(file.byteLength),
-      "Content-Disposition": contentDisposition(filename, wantsDownload),
-      "Cache-Control": "private, no-store",
-      Vary: "Cookie",
-      "X-Content-Type-Options": "nosniff",
-    },
+  const headers = new Headers({
+    "Content-Type": "application/pdf",
+    "Content-Disposition": contentDisposition(segments.at(-1)!, wantsDownload),
+    "Cache-Control": "private, no-store",
+    Vary: "Cookie",
+    "X-Content-Type-Options": "nosniff",
+  });
+  for (const name of ["content-length", "content-range", "accept-ranges"]) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  if (!upstream.ok) {
+    headers.delete("content-length");
+    headers.set("Content-Type", "text/plain");
+    return new Response("Resource unavailable", {
+      status: [404, 416, 429, 503].includes(upstream.status) ? upstream.status : 502,
+      headers,
+    });
+  }
+  return new Response(upstream.body, {
+    status: upstream.status === 206 ? 206 : 200,
+    headers,
   });
 }

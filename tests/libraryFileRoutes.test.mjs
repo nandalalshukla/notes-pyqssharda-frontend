@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import path from "node:path";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
 import ts from "typescript";
@@ -22,23 +21,24 @@ const routes = [
 
 // Execute each actual route with only its external dependencies substituted;
 // no Next server, credentials or network requests are needed.
-function loadRoute(routePath, { auth = "authenticated", lookup = async () => paper, fetch, readFile } = {}) {
+function loadRoute(routePath, { auth = "authenticated", lookup = async () => paper, fetch } = {}) {
   const source = readFileSync(new URL(`../app/library/${routePath}/file/route.ts`, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });
   const exports = {};
   runInNewContext(outputText, {
-    exports, Response, Headers, URL, Buffer, process,
+    exports, Response, Headers, URL, URLSearchParams, Buffer, process,
     fetch: fetch ?? (async () => new Response("%PDF-1.7")),
     require(specifier) {
-      if (specifier === "@/lib/server/auth") return { getServerAuthStatus: async () => auth };
+      if (specifier === "@/lib/server/auth") return {
+        getServerAuthStatus: async () => auth,
+        getServerAuthCookies: async () => ({ accessToken: "test-token" }),
+      };
       if (specifier === "@/lib/server/contentDisposition") return { contentDisposition };
       if (specifier.startsWith("@/lib/api/")) {
         return Object.fromEntries(routes.map(({ lookup: name }) => [name, lookup]));
       }
-      if (specifier === "node:fs/promises") return { readFile };
-      if (specifier === "node:path") return path;
       throw new Error(`Unexpected dependency: ${specifier}`);
     },
   });
@@ -107,14 +107,17 @@ for (const route of routes) {
   });
 }
 
-test("local notes and syllabus support percent signs and other encoded filename punctuation", async () => {
+test("backend notes and syllabus preserve percent signs and encoded filename punctuation", async () => {
   for (const type of ["notes", "syllabus"]) {
     const root = type === "notes" ? "Notes" : "Syllabus";
     const name = "100% #1 & C++ — हिन्दी 📚 (student's).pdf";
     const GET = loadRoute("resource", {
-      readFile: async (filePath) => {
-        assert.equal(filePath, path.resolve(process.cwd(), "private-resources", root, name));
-        return Buffer.from("%PDF-1.7");
+      fetch: async (url, options) => {
+        assert.equal(new URL(url).pathname, "/api/v1/resources/library-file");
+        assert.equal(new URL(url).searchParams.get("src"), `/${root}/${name}`);
+        assert.equal(new URL(url).searchParams.get("download"), "1");
+        assert.equal(options.headers.Cookie, "accessToken=test-token");
+        return new Response("%PDF-1.7");
       },
     });
     const query = new URLSearchParams({ type, src: `/${root}/${name}`, download: "1" });
@@ -125,17 +128,54 @@ test("local notes and syllabus support percent signs and other encoded filename 
   }
 });
 
-test("local resource punctuation support still rejects traversal and never double-decodes paths", async () => {
+test("backend resource proxy rejects traversal and never double-decodes paths", async () => {
   const reads = [];
   const GET = loadRoute("resource", {
-    readFile: async (filePath) => {
-      reads.push(filePath);
-      throw new Error("Literal percent-encoded directory does not exist");
+    fetch: async (url) => {
+      reads.push(new URL(url).searchParams.get("src"));
+      return new Response(null, { status: 404 });
     },
   });
   for (const src of ["/Notes/../secret.pdf", "/Notes/./secret.pdf", "/Notes/..\\secret.pdf", "/Syllabus/secret.pdf", "/Notes/%2e%2e/secret.pdf"]) {
     const query = new URLSearchParams({ type: "notes", src });
     assert.equal((await GET(request(`/library/resource/file?${query}`))).status, 404);
   }
-  assert.deepEqual(reads, [path.resolve(process.cwd(), "private-resources", "Notes", "%2e%2e", "secret.pdf")]);
+  assert.deepEqual(reads, ["/Notes/%2e%2e/secret.pdf"]);
+});
+
+test("backend PDFs are streamed only after authentication with private response headers and ranges", async () => {
+  let reads = 0;
+  const fetchFile = async (url, options) => {
+    reads++;
+    assert.equal(new URL(url).searchParams.get("src"), "/Notes/100% & C++.pdf");
+    assert.equal(options.headers.Range, "bytes=0-7");
+    assert.equal(options.headers.Cookie, "accessToken=test-token");
+    return new Response("%PDF-1.7", { status: 206, headers: { "Content-Length": "8", "Content-Range": "bytes 0-7/100" } });
+  };
+  const query = new URLSearchParams({ type: "notes", src: "/Notes/100% & C++.pdf" });
+  for (const auth of ["unauthenticated", "unavailable"]) {
+    const GET = loadRoute("resource", { auth, fetch: fetchFile });
+    assert.equal((await GET(request(`/library/resource/file?${query}`))).status, auth === "unavailable" ? 503 : 303);
+  }
+  assert.equal(reads, 0);
+  const GET = loadRoute("resource", { fetch: fetchFile });
+  const response = await GET(request(`/library/resource/file?${query}`, { Range: "bytes=0-7" }));
+  assert.equal(response.status, 206);
+  assert.equal(response.headers.get("Content-Range"), "bytes 0-7/100");
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(response.headers.get("Vary"), "Cookie");
+  assert.equal(response.headers.get("Content-Length"), "8");
+  assert.equal(await response.text(), "%PDF-1.7");
+});
+
+test("backend missing files, unsatisfiable ranges and storage outages preserve safe failures", async () => {
+  const query = new URLSearchParams({ type: "syllabus", src: "/Syllabus/file.pdf" });
+  for (const status of [404, 416, 429, 503]) {
+    const GET = loadRoute("resource", { fetch: async () => new Response(null, { status }) });
+    assert.equal((await GET(request(`/library/resource/file?${query}`))).status, status);
+  }
+  const offline = loadRoute("resource", { fetch: async () => { throw new Error("Offline"); } });
+  assert.equal((await offline(request(`/library/resource/file?${query}`))).status, 503);
+  const expired = loadRoute("resource", { fetch: async () => new Response(null, { status: 401 }) });
+  assert.equal((await expired(request(`/library/resource/file?${query}`))).status, 303);
 });
