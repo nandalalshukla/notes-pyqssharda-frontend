@@ -120,11 +120,15 @@ export default function AdminDashboard() {
     [requestIds, requestEntities],
   );
 
+  const totalUsersCount = userCounts?.total ?? usersPagination?.total ?? 0;
+  const emailVerifiedCount = userCounts?.emailVerified ?? 0;
+  const totalModsCount = modsPagination?.total ?? mods.length;
+
   // Stats
   const stats = [
     {
       label: "Total Users",
-      value: usersPagination?.total ?? 0,
+      value: totalUsersCount,
       icon: <Users size={24} />,
       variant: "primary" as const,
       description: "Active and inactive",
@@ -263,7 +267,13 @@ export default function AdminDashboard() {
       {/* Stats Grid - Always visible */}
       <StatsGrid stats={stats} columns={4} />
 
-      {activeNav === "overview" && <OverviewPanel users={users} mods={mods} />}
+      {activeNav === "overview" && (
+        <OverviewPanel
+          totalUsers={totalUsersCount}
+          emailVerifiedCount={emailVerifiedCount}
+          totalMods={totalModsCount}
+        />
+      )}
 
       {activeNav === "content" && <ContentPanel />}
 

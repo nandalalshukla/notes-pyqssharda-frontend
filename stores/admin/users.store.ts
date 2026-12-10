@@ -25,6 +25,13 @@ export interface AdminUser {
 const cacheTtlMs = 60_000;
 let usersFetchVersion = 0;
 
+export interface AdminUserCounts {
+  total: number;
+  active: number;
+  inactive: number;
+  emailVerified: number;
+}
+
 interface UsersState {
   entities: Record<string, AdminUser>;
   ids: string[];
@@ -35,7 +42,7 @@ interface UsersState {
     totalPages: number;
     hasMore: boolean;
   } | null;
-  counts: { active: number; inactive: number } | null;
+  counts: AdminUserCounts | null;
   isLoading: boolean;
   error: string | null;
   lastFetchedAt: number | null;
@@ -129,7 +136,11 @@ export const useAdminUsersStore = create<UsersState>((set, get) => ({
         [userId]: { ...previous, isActive: false },
       },
       counts: state.counts
-        ? { active: Math.max(0, state.counts.active - 1), inactive: state.counts.inactive + 1 }
+        ? {
+            ...state.counts,
+            active: Math.max(0, state.counts.active - 1),
+            inactive: state.counts.inactive + 1,
+          }
         : null,
       lastFetchedAt: null,
       pendingActions: { ...state.pendingActions, [userId]: "deactivate" },
@@ -145,7 +156,11 @@ export const useAdminUsersStore = create<UsersState>((set, get) => ({
       set((state) => ({
         entities: { ...state.entities, [userId]: previous },
         counts: get().counts
-          ? { active: get().counts!.active + 1, inactive: Math.max(0, get().counts!.inactive - 1) }
+          ? {
+              ...get().counts!,
+              active: get().counts!.active + 1,
+              inactive: Math.max(0, get().counts!.inactive - 1),
+            }
           : null,
         lastFetchedAt: null,
         error: getErrorMessage(error),
@@ -169,7 +184,11 @@ export const useAdminUsersStore = create<UsersState>((set, get) => ({
         [userId]: { ...previous, isActive: true },
       },
       counts: state.counts
-        ? { active: state.counts.active + 1, inactive: Math.max(0, state.counts.inactive - 1) }
+        ? {
+            ...state.counts,
+            active: state.counts.active + 1,
+            inactive: Math.max(0, state.counts.inactive - 1),
+          }
         : null,
       lastFetchedAt: null,
       pendingActions: { ...state.pendingActions, [userId]: "activate" },
@@ -185,7 +204,11 @@ export const useAdminUsersStore = create<UsersState>((set, get) => ({
       set((state) => ({
         entities: { ...state.entities, [userId]: previous },
         counts: get().counts
-          ? { active: Math.max(0, get().counts!.active - 1), inactive: get().counts!.inactive + 1 }
+          ? {
+              ...get().counts!,
+              active: Math.max(0, get().counts!.active - 1),
+              inactive: get().counts!.inactive + 1,
+            }
           : null,
         lastFetchedAt: null,
         error: getErrorMessage(error),
@@ -211,9 +234,19 @@ export const useAdminUsersStore = create<UsersState>((set, get) => ({
       ),
       ids: state.ids.filter((id) => id !== userId),
       counts: state.counts
-        ? previous.isActive
-          ? { ...state.counts, active: Math.max(0, state.counts.active - 1) }
-          : { ...state.counts, inactive: Math.max(0, state.counts.inactive - 1) }
+        ? {
+            ...state.counts,
+            total: Math.max(0, state.counts.total - 1),
+            active: previous.isActive
+              ? Math.max(0, state.counts.active - 1)
+              : state.counts.active,
+            inactive: !previous.isActive
+              ? Math.max(0, state.counts.inactive - 1)
+              : state.counts.inactive,
+            emailVerified: previous.isEmailVerified
+              ? Math.max(0, state.counts.emailVerified - 1)
+              : state.counts.emailVerified,
+          }
         : null,
       pagination: state.pagination
         ? { ...state.pagination, total: Math.max(0, state.pagination.total - 1) }
@@ -236,9 +269,19 @@ export const useAdminUsersStore = create<UsersState>((set, get) => ({
         entities: { ...state.entities, [userId]: previous },
         ids: previousIds,
         counts: state.counts
-          ? previous.isActive
-            ? { ...state.counts, active: state.counts.active + 1 }
-            : { ...state.counts, inactive: state.counts.inactive + 1 }
+          ? {
+              ...state.counts,
+              total: state.counts.total + 1,
+              active: previous.isActive
+                ? state.counts.active + 1
+                : state.counts.active,
+              inactive: !previous.isActive
+                ? state.counts.inactive + 1
+                : state.counts.inactive,
+              emailVerified: previous.isEmailVerified
+                ? state.counts.emailVerified + 1
+                : state.counts.emailVerified,
+            }
           : null,
         pagination: state.pagination
           ? { ...state.pagination, total: state.pagination.total + 1 }
