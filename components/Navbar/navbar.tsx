@@ -20,16 +20,16 @@ const Navbar = () => {
 
   return (
     <nav
-      className={`sticky top-0 z-50 transition-all duration-300 ${
+      className={`sticky top-0 z-50 flex h-[52px] items-center transition-all duration-300 md:h-[60px] ${
         isScrolled
           ? "bg-background shadow-soft-sm"
           : "bg-background"
       }`}
     >
-      <div className="hidden md:block">
+      <div className="hidden w-full md:block">
         {isAuthenticated ? <AuthDesktopNav /> : <GuestDesktopNav />}
       </div>
-      <div className="md:hidden">
+      <div className="w-full md:hidden">
         {isAuthenticated ? <AuthMobileNav /> : <GuestMobileNav />}
       </div>
     </nav>

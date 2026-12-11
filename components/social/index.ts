@@ -7,6 +7,10 @@ export { default as LostFoundDetails } from "./LostFoundDetails";
 export { default as UserCard } from "./UserCard";
 export { default as SocialSidebar } from "./SocialSidebar";
 export {
+  default as BrandPlacementRail,
+  BrandPlacementCard,
+} from "./BrandPlacementRail";
+export {
   PostCardSkeleton,
   CommentSkeleton,
   UserCardSkeleton,

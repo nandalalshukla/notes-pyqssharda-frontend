@@ -98,7 +98,7 @@ const AuthDesktopNav = () => {
           alt="Sharda Social"
           width={72}
           height={72}
-          className="h-11 w-11 rounded-xl object-contain drop-shadow-sm"
+          className="h-10 w-10 rounded-xl object-contain drop-shadow-sm"
           priority
         />
       </Link>
@@ -144,9 +144,9 @@ const AuthDesktopNav = () => {
             onClick={() => setIsProfileOpen(!isProfileOpen)}
             aria-label={`Profile menu for ${displayName}`}
             aria-expanded={isProfileOpen}
-            className="feed-filter-pill h-11 min-h-11 cursor-pointer gap-2 px-2.5"
+            className="feed-filter-pill h-[38px] min-h-[38px] cursor-pointer gap-2 px-2"
           >
-            <span className="relative flex h-7 w-7 overflow-hidden rounded-full bg-muted sm:h-8 sm:w-8">
+            <span className="relative flex h-6 w-6 overflow-hidden rounded-full bg-muted sm:h-7 sm:w-7">
               {profileImage ? (
                 <Image
                   src={profileImage}

@@ -9,6 +9,9 @@ import useAuthStore from "@/stores/user/authStore";
 import PostCard from "./PostCard";
 import PostHoverList from "./PostHoverList";
 import InFeedLibraryPromo from "./InFeedLibraryPromo";
+import BrandPlacementRail, {
+  BrandPlacementCard,
+} from "./BrandPlacementRail";
 import { FeedLoadingState, PostCardSkeleton } from "./LoadingSkeletons";
 
 // Only rendered after clicking "New Post" — keep it out of the initial bundle.
@@ -43,6 +46,7 @@ const lostFoundFilters: { value: LostFoundFilter; label: string }[] = [
  * a prompt and starts being clutter.
  */
 const PROMO_AFTER_POST = 3;
+const BRAND_CARD_INTERVAL = 3;
 
 export default function Feed() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -136,10 +140,11 @@ export default function Feed() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Page Header — just the section pills + new-post action. No
-          solid background prevents posts from showing through while they
-          scroll underneath. The sticky offset clears the navbar height. */}
-      <div className="sticky top-[56px] z-20 border-b border-border/70 bg-background md:top-[60px]">
+      {/* Page Header — just the section pills + new-post action. Solid
+          background prevents posts from showing through while they scroll
+          underneath. The sticky offset tucks 1px under the navbar so
+          subpixel/zoom rounding never opens a gap between the two bars. */}
+      <div className="sticky top-[51px] z-20 border-b border-border/70 bg-background md:top-[59px]">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
@@ -260,13 +265,16 @@ export default function Feed() {
           </div>
 
           {isAuthenticated && (
-            <Button
+            <button
+              type="button"
               onClick={() => setShowCreateModal(true)}
-              icon={<FiPlus size={18} />}
-              className="shrink-0"
+              data-active="true"
+              aria-label="New Post"
+              className="feed-filter-pill new-post-pill shrink-0 cursor-pointer"
             >
+              <FiPlus size={16} aria-hidden="true" />
               <span className="hidden sm:inline">New Post</span>
-            </Button>
+            </button>
           )}
         </div>
 
@@ -292,8 +300,12 @@ export default function Feed() {
         )}
       </div>
 
-      {/* Main Content */}
-      <div className="mx-auto min-h-[65vh] max-w-4xl space-y-2 px-4 py-6 sm:px-6 lg:px-8">
+      {/* Main Content with left & right brand placement rails on desktop */}
+      <div className="mx-auto max-w-[1480px] px-4 py-6 sm:px-6 lg:px-8">
+        <div className="flex items-start justify-center gap-6">
+          <BrandPlacementRail side="left" />
+
+          <div className="min-h-[65vh] min-w-0 flex-1 max-w-4xl space-y-2">
         {/* Error State */}
         {error && (
           <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-6 text-center shadow-soft-sm">
@@ -335,6 +347,14 @@ export default function Feed() {
                     Math.min(PROMO_AFTER_POST - 1, feed.length - 1) && (
                     <div className="py-2">
                       <InFeedLibraryPromo className="animate-fade-in" />
+                    </div>
+                  )}
+
+                  {/* On screens where side rails are hidden (< xl), show a
+                      brand placement card after every 3 posts. */}
+                  {(index + 1) % BRAND_CARD_INTERVAL === 0 && (
+                    <div className="py-2 xl:hidden">
+                      <BrandPlacementCard className="animate-fade-in" />
                     </div>
                   )}
                 </React.Fragment>
@@ -396,6 +416,10 @@ export default function Feed() {
             }
           />
         ) : null}
+          </div>
+
+          <BrandPlacementRail side="right" />
+        </div>
       </div>
 
       {/* Create Post Modal */}

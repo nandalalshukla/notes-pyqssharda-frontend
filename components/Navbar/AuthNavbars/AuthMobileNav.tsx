@@ -131,7 +131,7 @@ const AuthMobileNav = () => {
                 aria-current={active ? "page" : undefined}
                 data-active={active}
                 className={cn(
-                  "feed-filter-pill icon-control nav-control h-11 w-11 shrink-0 cursor-pointer",
+                  "feed-filter-pill icon-control nav-control shrink-0 cursor-pointer",
                   active && "text-primary-foreground",
                 )}
               >
@@ -151,7 +151,7 @@ const AuthMobileNav = () => {
             ref={profileButtonRef}
             type="button"
             onClick={() => setIsProfileOpen(!isProfileOpen)}
-            className="profile-avatar-control feed-filter-pill icon-control nav-control h-11 w-11 shrink-0 cursor-pointer overflow-hidden rounded-full"
+            className="profile-avatar-control feed-filter-pill icon-control nav-control shrink-0 cursor-pointer overflow-hidden rounded-full"
             aria-label="Profile menu"
             aria-expanded={isProfileOpen}
           >

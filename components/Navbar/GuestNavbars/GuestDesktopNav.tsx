@@ -38,7 +38,7 @@ const GuestDesktopNav = () => {
           alt="Sharda Social"
           width={72}
           height={72}
-          className="h-11 w-11 rounded-xl object-contain drop-shadow-sm"
+          className="h-10 w-10 rounded-xl object-contain drop-shadow-sm"
           priority
         />
       </Link>

@@ -19,7 +19,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     return (
       <div
         aria-hidden="true"
-        className={cn("feed-filter-pill icon-control nav-control h-11 w-11", className)}
+        className={cn("feed-filter-pill icon-control nav-control", className)}
       />
     );
   }
@@ -32,7 +32,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       className={cn(
-        "feed-filter-pill icon-control nav-control h-11 w-11 cursor-pointer",
+        "feed-filter-pill icon-control nav-control cursor-pointer",
         className,
       )}
     >

@@ -63,7 +63,7 @@ const GuestMobileNav = () => {
                 aria-current={active ? "page" : undefined}
                 data-active={active}
                 className={cn(
-                  "feed-filter-pill icon-control nav-control h-11 w-11 shrink-0 cursor-pointer",
+                  "feed-filter-pill icon-control nav-control shrink-0 cursor-pointer",
                   active && "text-primary-foreground",
                 )}
               >
@@ -80,7 +80,7 @@ const GuestMobileNav = () => {
             href="/auth/login"
             aria-label="Login"
             title="Login"
-            className="feed-filter-pill icon-control nav-control h-11 w-11 shrink-0 cursor-pointer"
+            className="feed-filter-pill icon-control nav-control shrink-0 cursor-pointer"
           >
             <FiLogIn className="h-5 w-5" aria-hidden="true" />
             <span className="sr-only">Login</span>
@@ -90,7 +90,7 @@ const GuestMobileNav = () => {
             aria-label="Register"
             title="Register"
             data-active="true"
-            className="feed-filter-pill icon-control nav-control h-11 w-11 shrink-0 cursor-pointer text-primary-foreground"
+            className="feed-filter-pill icon-control nav-control shrink-0 cursor-pointer text-primary-foreground"
           >
             <FiUserPlus className="h-5 w-5" aria-hidden="true" />
             <span className="sr-only">Register</span>

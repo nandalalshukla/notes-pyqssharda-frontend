@@ -181,116 +181,87 @@ body {
     color 200ms ease;
 }
 
-/* Raised, glossy pills used by the social feed's section filters. */
+/* Raised, tactile pills used by the top navbar and feed section filters. */
 .feed-filter-pill {
   position: relative;
   display: inline-flex;
-  min-height: 44px;
+  min-height: 38px;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   overflow: hidden;
-  border: 3px solid #d6d8df;
+  border: 1px solid #d4d7df;
   border-radius: 9999px;
-  background: linear-gradient(180deg, #f8f8fa 0%, #ececf0 100%);
-  padding: 0.5rem 1.1rem;
-  color: #62636b;
-  font-size: 0.95rem;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f2f6 100%);
+  padding: 0.4375rem 0.95rem;
+  color: #52545e;
+  font-size: 0.875rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
   line-height: 1.2;
   box-shadow:
-    inset 0 2px 0 rgb(255 255 255 / 0.92),
-    inset 0 -2px 0 rgb(0 0 0 / 0.04),
-    0 1px 1px rgb(0 0 0 / 0.04);
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 1px 2px rgb(15 23 42 / 0.05);
   transition:
-    background 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease,
-    box-shadow 160ms ease;
-}
-
-.feed-filter-pill::before {
-  position: absolute;
-  top: 2px;
-  right: 10px;
-  left: 10px;
-  height: 1px;
-  border-radius: 9999px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(255 255 255 / 0.9) 18%,
-    rgb(255 255 255 / 0.9) 82%,
-    transparent
-  );
-  content: "";
-  pointer-events: none;
+    background 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease,
+    transform 120ms ease;
 }
 
 .dark .feed-filter-pill {
-  border-color: #414141;
-  background: linear-gradient(180deg, #2c2c2c 0%, #242424 100%);
-  color: #b8b8b8;
+  border-color: #34343c;
+  background: linear-gradient(180deg, #27272d 0%, #1e1e23 100%);
+  color: #b4b5c0;
   box-shadow:
-    inset 0 2px 0 rgb(255 255 255 / 0.1),
-    inset 0 -2px 0 rgb(0 0 0 / 0.18),
-    0 1px 1px rgb(0 0 0 / 0.2);
-}
-
-.dark .feed-filter-pill::before {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(255 255 255 / 0.18) 18%,
-    rgb(255 255 255 / 0.18) 82%,
-    transparent
-  );
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 1px 2px rgb(0 0 0 / 0.3);
 }
 
 .feed-filter-pill[aria-pressed="true"],
 .feed-filter-pill[data-active="true"] {
-  border-color: #2749ad;
-  background: linear-gradient(180deg, #4f7cf0 0%, #3262e4 100%);
+  border-color: #2b54c8;
+  background: linear-gradient(180deg, #4b78ee 0%, #3360de 100%);
   color: #ffffff;
   box-shadow:
-    inset 0 2px 0 rgb(255 255 255 / 0.34),
-    inset 0 -2px 0 rgb(14 37 104 / 0.2),
-    0 2px 0 rgb(13 39 111 / 0.18);
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 1px 3px rgb(37 80 204 / 0.35);
 }
 
-.feed-filter-pill[aria-pressed="true"]::before,
-.feed-filter-pill[data-active="true"]::before {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(255 255 255 / 0.62) 18%,
-    rgb(255 255 255 / 0.62) 82%,
-    transparent
-  );
+.feed-filter-pill[aria-pressed="true"]:hover,
+.feed-filter-pill[data-active="true"]:hover {
+  border-color: #3460d8;
+  background: linear-gradient(180deg, #5682f3 0%, #3966e2 100%);
+  color: #ffffff;
 }
 
 .feed-filter-pill:hover:not([aria-pressed="true"]):not([data-active="true"]) {
-  border-color: #bfc2cb;
-  background: linear-gradient(180deg, #ffffff 0%, #f0f0f3 100%);
-  color: #45464d;
+  border-color: #c0c4d0;
+  background: linear-gradient(180deg, #ffffff 0%, #eaecf2 100%);
+  color: #2b2d36;
 }
 
 .dark .feed-filter-pill:hover:not([aria-pressed="true"]):not([data-active="true"]) {
-  border-color: #535353;
-  background: linear-gradient(180deg, #333333 0%, #292929 100%);
-  color: #dedede;
+  border-color: #484852;
+  background: linear-gradient(180deg, #2e2e35 0%, #24242a 100%);
+  color: #ececf1;
+}
+
+.feed-filter-pill:active {
+  transform: translateY(1px);
 }
 
 .feed-filter-pill:focus-visible {
   outline: 2px solid var(--ring);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .feed-filter-pill.nav-control {
-  width: 44px !important;
-  min-width: 44px;
-  height: 44px !important;
-  min-height: 44px;
+  width: 38px !important;
+  min-width: 38px;
+  height: 38px !important;
+  min-height: 38px;
   padding: 0;
 }
 
@@ -302,21 +273,37 @@ body {
   overflow: visible;
 }
 
-.feed-filter-pill.nav-control:hover {
+@media (max-width: 639px) {
+  .feed-filter-pill.new-post-pill {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+}
+
+.feed-filter-pill.nav-control:hover:not([data-active="true"]) {
   color: var(--color-primary);
 }
 
 .feed-filter-pill.nav-control svg {
-  width: 1.25rem !important;
-  height: 1.25rem !important;
+  width: 1.125rem !important;
+  height: 1.125rem !important;
   color: inherit;
   stroke-width: 2;
   opacity: 1;
 }
 
 @media (max-width: 767px) {
+  .feed-filter-pill {
+    min-height: 36px;
+    padding: 0.375rem 0.85rem;
+    font-size: 0.84rem;
+  }
+
   .mobile-navbar {
-    --mobile-navbar-control: 40px;
+    --mobile-navbar-control: 36px;
   }
 
   /* Mobile controls are rendered before theme/auth hydration finishes.
@@ -324,11 +311,11 @@ body {
      classes can switch after the initial paint and make Fi/Lucide icons
      look absent for that first frame. */
   .mobile-navbar .icon-control {
-    color: #62636b !important;
+    color: #52545e !important;
   }
 
   .dark .mobile-navbar .icon-control {
-    color: #b8b8b8 !important;
+    color: #b4b5c0 !important;
   }
 
   .mobile-navbar .icon-control[data-active="true"] {
@@ -348,25 +335,29 @@ body {
   }
 
   .mobile-navbar .icon-control svg {
-    width: 1.125rem !important;
-    height: 1.125rem !important;
+    width: 1rem !important;
+    height: 1rem !important;
   }
 }
 
 @media (max-width: 380px) {
   .mobile-navbar {
-    --mobile-navbar-control: 36px;
+    --mobile-navbar-control: 34px;
   }
 
   .mobile-navbar .icon-control svg {
-    width: 1rem !important;
-    height: 1rem !important;
+    width: 0.9375rem !important;
+    height: 0.9375rem !important;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .feed-filter-pill {
     transition: none;
+  }
+
+  .feed-filter-pill:active {
+    transform: none;
   }
 }
 
