@@ -43,7 +43,7 @@ function rejectWith(config, status) {
   });
 }
 
-function harness({ signedIn = true, pathname = "/library/dashboard", refreshStatus = 403, retryStatus = 200, savedSession } = {}) {
+function harness({ signedIn = true, pathname = "/dashboard", refreshStatus = 403, retryStatus = 200, savedSession } = {}) {
   const data = new Map();
   if (savedSession) data.set("auth-storage", JSON.stringify({ state: savedSession, version: 0 }));
   const storage = {
@@ -102,7 +102,7 @@ test("concurrent expired requests clear live and persisted auth and redirect onl
   assert.equal(h.calls.filter((url) => url === "/auth/refresh-token").length, 1);
   assert.equal(h.notifications.length, 1);
   assert.equal(h.redirects.length, 1);
-  assert.equal(h.redirects[0], "/auth/login?next=%2Flibrary%2Fdashboard%3Ftab%3Duploads%23papers");
+  assert.equal(h.redirects[0], "/auth/login?next=%2Fdashboard%3Ftab%3Duploads%23papers");
   const state = h.store.getState();
   assert.equal(state.user, null);
   assert.equal(state.isAuthenticated, false);
@@ -192,13 +192,13 @@ test("server-rejected login renders the form instead of a client guard redirecti
     "@/lib/server/auth": { getServerAuthStatus: async () => "unauthenticated", safeReturnTo: safeAuthReturnTo },
     "next/navigation": { redirect: (url) => redirects.push(url) },
   });
-  const page = await LoginPage({ searchParams: Promise.resolve({ next: "/library/dashboard" }) });
+  const page = await LoginPage({ searchParams: Promise.resolve({ next: "/dashboard" }) });
   assert.equal(redirects.length, 0);
   assert.equal(page.type, ServerAuthProvider);
   assert.equal(page.props.status, "unauthenticated");
   assert.equal(page.props.user, null);
   assert.equal(page.props.children.type, LoginForm);
-  assert.equal(page.props.children.props.nextPath, "/library/dashboard");
+  assert.equal(page.props.children.props.nextPath, "/dashboard");
 });
 
 test("server auth hydration clears the stale client session on login", () => {

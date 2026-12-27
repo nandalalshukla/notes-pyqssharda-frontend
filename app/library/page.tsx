@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { JsonLd } from "@/components/seo/JsonLd";
-import { breadcrumbSchema, collectionSchema, faqSchema } from "@/lib/seo/structuredData";
-import HomeContentShowcase from "@/components/HomeContentShowcase";
-import { pageMetadata } from "@/lib/seo/metadata";
+import { ArrowRight, ChevronDown, Plus, Search } from "lucide-react";
 import { RelatedGuides } from "@/components/blog/RelatedGuides";
+import HomeContentShowcase from "@/components/HomeContentShowcase";
+import { librarySections } from "@/components/library/librarySections";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { pageMetadata } from "@/lib/seo/metadata";
+import { breadcrumbSchema, collectionSchema, faqSchema } from "@/lib/seo/structuredData";
 
 export const metadata = pageMetadata(
   "Sharda Library: PYQs, Notes & Syllabus | Sharda Social",
@@ -11,198 +13,120 @@ export const metadata = pageMetadata(
   "/library",
 );
 
+const accessQuestions = [
+  {
+    question: "What is the Sharda online library?",
+    answer:
+      "Sharda Social offers free study materials for Sharda University students, including previous year question papers, semester notes and syllabus PDFs.",
+  },
+  {
+    question: "Is the Sharda e-library free to use?",
+    answer:
+      "You can browse and search the library without an account. Sign in to open a paper, note or syllabus document.",
+  },
+];
+
 export default function HomePage() {
   return (
-    <div className="relative flex min-h-screen flex-col items-center overflow-hidden bg-background px-4 pt-10 pb-24 text-center font-sans">
-      {/* Scoped to this page rather than the /library layout, so nested
-          sections describe themselves instead of inheriting this one. */}
+    <div className="mx-auto w-full max-w-4xl px-4 pt-6 pb-24 sm:px-6 sm:pt-9 lg:px-8">
       <JsonLd
         data={[
           collectionSchema({
             name: "Sharda Online Library",
-            description:
-              "Free study material for Sharda University students: previous year question papers, semester notes and syllabus documents.",
+            description: accessQuestions[0].answer,
             path: "/library",
           }),
           breadcrumbSchema([
             { name: "Home", path: "/" },
             { name: "Library", path: "/library" },
           ]),
+          faqSchema(accessQuestions),
         ]}
       />
 
-      {/* Decorative Background Elements */}
-      <div className="absolute top-20 left-20 h-16 w-16 animate-pulse rounded-full bg-primary/30 blur-xl"></div>
-      <div className="absolute right-20 bottom-20 h-24 w-24 animate-pulse rounded-full bg-accent-purple/30 blur-xl delay-700"></div>
-
-      {/* Three Colored Buttons */}
-      <div className="mb-8 flex flex-wrap justify-center gap-3 animate-fade-in-up">
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
+        <h1 className="text-2xl font-black tracking-tight sm:text-4xl">Sharda Library</h1>
         <Link
-          className="lift-on-hover rounded-full bg-accent-coral px-8 py-3 font-semibold text-accent-coral-foreground shadow-soft-sm transition-shadow hover:shadow-soft-md"
-          href="/library/pyqs"
+          href="/dashboard"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-sm font-semibold shadow-soft-sm transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-primary sm:px-4"
         >
-          PYQs
-        </Link>
-        <Link
-          className="lift-on-hover rounded-full bg-accent-mint px-8 py-3 font-semibold text-accent-mint-foreground shadow-soft-sm transition-shadow hover:shadow-soft-md"
-          href="/library/notes"
-        >
-          Notes
-        </Link>
-        <Link
-          className="lift-on-hover rounded-full bg-accent-purple px-8 py-3 font-semibold text-accent-purple-foreground shadow-soft-sm transition-shadow hover:shadow-soft-md"
-          href="/library/syllabus"
-        >
-          Syllabus
-        </Link>
-      </div>
-
-      {/* Main Headline */}
-      <h1 className="mb-6 animate-fade-in-up text-5xl leading-tight font-black tracking-tight text-foreground delay-100 md:text-7xl">
-        <span className="mt-2 inline-block bg-linear-to-r from-primary to-accent-purple bg-clip-text px-1 text-transparent">
-          Sharda Library
-        </span>
-        <span className="mt-3 block text-2xl text-foreground md:text-4xl">PYQs, Notes &amp; Syllabus</span>
-      </h1>
-
-      {/* Subheadline */}
-      <p className="mb-10 max-w-2xl animate-fade-in-up text-lg leading-relaxed text-muted-foreground delay-200 md:text-xl">
-        The independent student library for <strong className="font-semibold text-foreground">Sharda
-        University</strong>: find available previous year question papers,
-        unit-wise notes and syllabus PDFs. Browse and search freely;
-        sign in when you open a resource.
-      </p>
-
-      {/* CTA Buttons */}
-      <div className="mb-16 flex flex-wrap justify-center gap-6 animate-fade-in-up delay-300">
-        <Link
-          href="/library/pyqs"
-          className="lift-on-hover rounded-xl bg-primary px-8 py-4 font-semibold text-primary-foreground shadow-soft-md transition-shadow hover:shadow-soft-lg"
-        >
-          Explore
-        </Link>
-        <Link
-          href="/library/dashboard"
-          className="lift-on-hover rounded-xl border border-border bg-card px-8 py-4 font-semibold text-foreground shadow-soft-sm transition-shadow hover:shadow-soft-md"
-        >
+          <Plus size={18} aria-hidden="true" />
           Contribute
         </Link>
-      </div>
+      </header>
 
-      {/* A short, indexable description of each section. The buttons above
-          are the fast path for someone who already knows where they're
-          going; this is the text that tells a search engine — and a first
-          time visitor — what actually lives behind each one. */}
-      <section
-        aria-labelledby="library-sections"
-        className="mb-16 w-full max-w-4xl text-left"
+      <nav aria-label="Study materials" className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+        {Object.entries(librarySections).map(([type, { label, description, Icon, color }]) => (
+          <Link
+            key={type}
+            href={`/library/${type}`}
+            className={`group relative flex items-center gap-3 rounded-2xl p-4 shadow-soft-sm transition-shadow hover:shadow-soft-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:flex-col sm:items-start sm:gap-5 sm:p-5 ${color}`}
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/40 sm:size-12">
+              <Icon size={25} aria-hidden="true" />
+            </span>
+            <span className="flex-1">
+              <span className="block text-xl leading-tight font-black tracking-tight sm:text-2xl">
+                {label}
+              </span>
+              <span className="mt-0.5 block text-sm leading-5 font-medium sm:mt-1">
+                {description}
+              </span>
+            </span>
+            <ArrowRight
+              aria-hidden="true"
+              className="size-5 shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-1 sm:absolute sm:top-6 sm:right-5 sm:size-6"
+            />
+          </Link>
+        ))}
+      </nav>
+
+      <form
+        role="search"
+        action="/library/explore"
+        className="mt-5 flex items-center gap-2 rounded-2xl border border-border bg-card py-1.5 pr-1.5 pl-3 shadow-soft-sm focus-within:ring-2 focus-within:ring-primary sm:gap-3 sm:pl-4"
       >
-        <h2
-          id="library-sections"
-          className="mb-6 text-center text-2xl font-black text-foreground md:text-3xl"
-        >
-          What&apos;s inside the Sharda online library
-        </h2>
-
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-          <article className="rounded-2xl border border-border bg-card p-5 shadow-soft-sm">
-            <h3 className="mb-2 text-lg font-black text-foreground">
-              <Link href="/library/pyqs" className="hover:text-primary">
-                Previous year questions
-              </Link>
-            </h3>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Available Sharda University past exam papers, filed by programme,
-              semester and academic year. Coverage varies by subject.
-            </p>
-          </article>
-
-          <article className="rounded-2xl border border-border bg-card p-5 shadow-soft-sm">
-            <h3 className="mb-2 text-lg font-black text-foreground">
-              <Link href="/library/notes" className="hover:text-primary">
-                Semester notes
-              </Link>
-            </h3>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Unit-wise study notes written and shared by Sharda students who
-              have already sat the paper.
-            </p>
-          </article>
-
-          <article className="rounded-2xl border border-border bg-card p-5 shadow-soft-sm">
-            <h3 className="mb-2 text-lg font-black text-foreground">
-              <Link href="/library/syllabus" className="hover:text-primary">
-                Course syllabus
-              </Link>
-            </h3>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Available course-unit documents. Confirm the admission batch and
-              department instructions before planning revision.
-            </p>
-          </article>
-        </div>
-      </section>
-
-      <section
-        aria-labelledby="sharda-library-guide"
-        className="mb-16 w-full max-w-4xl text-left"
-      >
-        <JsonLd
-          data={faqSchema([
-            {
-              question: "What is the Sharda online library?",
-              answer:
-                "The Sharda online library on Sharda Social is a free student resource for finding Sharda University previous year question papers, semester notes and syllabus PDFs in one place.",
-            },
-            {
-              question: "Is the Sharda e-library free to use?",
-              answer:
-                "You can browse and search the library without an account. Sign in when you open a specific paper, note or syllabus document.",
-            },
-          ])}
+        <Search size={20} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+        <input
+          type="search"
+          name="q"
+          aria-label="Search the library by subject or course code"
+          placeholder="Subject or course code"
+          required
+          pattern=".*\S.*"
+          className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground"
         />
-        <h2
-          id="sharda-library-guide"
-          className="mb-5 text-2xl font-black md:text-3xl"
+        <button
+          type="submit"
+          className="min-h-11 cursor-pointer rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-5"
         >
-          Sharda library and e-library study resources
-        </h2>
-        <div className="space-y-4 text-base leading-7 text-muted-foreground">
+          Search
+        </button>
+      </form>
+
+      <HomeContentShowcase />
+
+      <details className="group mt-6 rounded-2xl border border-border bg-card px-4 sm:px-5">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 font-semibold focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+          Library access and university e-resources
+          <ChevronDown className="size-5 shrink-0 group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="space-y-3 pb-5 text-sm leading-6 text-muted-foreground">
+          {accessQuestions.map(({ question, answer }) => <p key={question}>{answer}</p>)}
           <p>
-            Looking for the university&apos;s official library or Sharda e library login?
-            Visit the <a className="font-bold text-primary underline" href="https://sharda.ac.in/library">Sharda University Learning Resource Centre</a>{" "}
-            or its <a className="font-bold text-primary underline" href="https://sharda.ac.in/library/e_sources">official e-resources page</a>.
-            Sharda Social is a separate student project; university subscriptions and
-            library accounts are managed by the university.
-          </p>
-          <p>
-            Sharda Social is a free online library for Sharda University
-            students. It brings together previous year question papers, notes
-            and syllabus documents so you can move from finding the right
-            course to planning revision without opening multiple websites.
-          </p>
-          <p>
-            Search the library by subject, course code, semester or programme.
-            You can use the{" "}
-            <Link href="/library/pyqs" className="font-bold text-primary underline">
-              Sharda University PYQ library
-            </Link>{" "}
-            for past exam practice, check the{" "}
-            <Link href="/library/syllabus" className="font-bold text-primary underline">
-              Sharda University syllabus PDFs
-            </Link>{" "}
-            for course units, and revise with{" "}
-            <Link href="/library/notes" className="font-bold text-primary underline">
-              semester notes
-            </Link>
-            . Sign in with your Sharda account when you open an individual resource.
+            For university subscriptions and library accounts, visit the{" "}
+            <a className="font-semibold text-primary underline" href="https://sharda.ac.in/library">
+              Sharda University Learning Resource Centre
+            </a>{" "}
+            or the{" "}
+            <a className="font-semibold text-primary underline" href="https://sharda.ac.in/library/e_sources">
+              official e-resources page
+            </a>.
           </p>
         </div>
-      </section>
+      </details>
 
-      {/* Content Showcase Section */}
-      <div className="mb-12 w-full max-w-4xl text-left"><RelatedGuides target="/library" /></div>
-      <HomeContentShowcase />
+      <RelatedGuides target="/library" />
     </div>
   );
 }

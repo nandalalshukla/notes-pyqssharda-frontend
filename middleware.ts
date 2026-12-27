@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Attach the original library URL so the server layout can return an
+ * Attach the original URL so the server layout can return an
  * unauthenticated visitor to the exact page they asked for after sign-in.
  * Authorization is performed in the server layout against the backend;
  * this proxy only forwards routing context.
@@ -19,7 +19,8 @@ export function middleware(request: NextRequest) {
   const isListing = /^\/library\/(pyqs|notes|syllabus)$/.test(path);
   const hasFilters = ["q", "query", "program", "code", "courseCode", "semester", "year", "page"]
     .some((key) => request.nextUrl.searchParams.has(key));
-  const isPrivate = /^\/library\/(resource|dashboard)(\/|$)/.test(path) ||
+  const isPrivate = path === "/dashboard" ||
+    /^\/library\/resource(\/|$)/.test(path) ||
     /^\/library\/(pyqs|notes|syllabus)\/[^/]+(?:\/file)?$/.test(path);
   if (isPrivate || (isListing && hasFilters)) {
     response.headers.set("X-Robots-Tag", "noindex, follow");
@@ -28,5 +29,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/library/:path*"],
+  matcher: ["/library/:path*", "/dashboard"],
 };

@@ -17,7 +17,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
   if (auth.status !== "authenticated") {
     const requestHeaders = await headers();
-    const returnTo = safeReturnTo(requestHeaders.get("x-app-pathname") || "/");
+    const returnTo = safeReturnTo(requestHeaders.get("x-app-pathname") || "/dashboard");
     redirect(`/auth/login?next=${encodeURIComponent(returnTo)}`);
   }
   return (

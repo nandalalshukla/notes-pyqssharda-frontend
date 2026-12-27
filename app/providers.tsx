@@ -41,7 +41,7 @@ export default function AuthProviders() {
       // the server. Do not race it with a browser-side session refresh.
       if (
         typeof window !== "undefined" &&
-        (window.location.pathname.startsWith("/library/dashboard") ||
+        (window.location.pathname === "/dashboard" ||
           window.location.pathname === "/auth/login" ||
           window.location.pathname === "/login")
       ) {

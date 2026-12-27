@@ -1,160 +1,103 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import useAuthStore from "@/stores/user/authStore";
-import { getAllNotes, Note } from "@/lib/api/notes/notes.api";
-import { getAllPyqs, Pyq } from "@/lib/api/pyqs/pyqs.api";
-import { getAllSyllabus, Syllabus } from "@/lib/api/syllabus/syllabus.api";
-import { Badge, Skeleton } from "@/components/ui";
-import { getLoginUrl } from "@/lib/authRedirect";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+import { librarySections } from "@/components/library/librarySections";
+import { Skeleton } from "@/components/ui";
+import { getAllNotes, type Note } from "@/lib/api/notes/notes.api";
+import { getAllPyqs, type Pyq } from "@/lib/api/pyqs/pyqs.api";
+import { getAllSyllabus, type Syllabus } from "@/lib/api/syllabus/syllabus.api";
 
-type ContentItem = Note | Pyq | Syllabus;
+type ResourceType = keyof typeof librarySections;
+type RecentResource = { type: ResourceType; item: Note | Pyq | Syllabus };
+
+function approvedItems(type: ResourceType, items: RecentResource["item"][]) {
+  return items
+    .filter((item) => item.status === "approved")
+    .slice(0, 3)
+    .map((item) => ({ type, item }));
+}
+
+async function fetchRecent() {
+  const results = await Promise.allSettled([
+    getAllNotes().then(({ notes }) => approvedItems("notes", notes)),
+    getAllPyqs().then(({ pyqs }) => approvedItems("pyqs", pyqs)),
+    getAllSyllabus().then(({ syllabus }) => approvedItems("syllabus", syllabus)),
+  ]);
+
+  const items = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+  items.sort((a, b) => Date.parse(b.item.createdAt) - Date.parse(a.item.createdAt));
+  return { items, incomplete: results.some((result) => result.status === "rejected") };
+}
 
 export default function HomeContentShowcase() {
-  const router = useRouter();
-  const { isAuthenticated } = useAuthStore();
-  const [notes, setNotes] = useState<ContentItem[]>([]);
-  const [pyqs, setPyqs] = useState<ContentItem[]>([]);
-  const [syllabus, setSyllabus] = useState<ContentItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [recent, setRecent] = useState<Awaited<ReturnType<typeof fetchRecent>> | null>(null);
 
   useEffect(() => {
-    fetchContent();
+    let active = true;
+    fetchRecent().then((data) => {
+      if (active) setRecent(data);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const fetchContent = async () => {
-    try {
-      setLoading(true);
-      const [notesRes, pyqsRes, syllabusRes] = await Promise.all([
-        getAllNotes(),
-        getAllPyqs(),
-        getAllSyllabus(),
-      ]);
-
-      // Extract arrays from response - API returns { notes: [], success: true }
-      const notesArray = Array.isArray(notesRes?.notes) ? notesRes.notes : [];
-      const pyqsArray = Array.isArray(pyqsRes?.pyqs) ? pyqsRes.pyqs : [];
-      const syllabusArray = Array.isArray(syllabusRes?.syllabus)
-        ? syllabusRes.syllabus
-        : [];
-
-      // Filter approved items and take only 3 of each
-      const approvedNotes = (notesArray as Note[])
-        .filter((n) => n.status === "approved")
-        .slice(0, 3);
-      const approvedPyqs = (pyqsArray as Pyq[])
-        .filter((p) => p.status === "approved")
-        .slice(0, 3);
-      const approvedSyllabus = (syllabusArray as Syllabus[])
-        .filter((s) => s.status === "approved")
-        .slice(0, 3);
-
-      setNotes(approvedNotes);
-      setPyqs(approvedPyqs);
-      setSyllabus(approvedSyllabus);
-    } catch (error) {
-      console.error("Error fetching content:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAddNew = (type: "notes" | "pyqs" | "syllabus") => {
-    if (!isAuthenticated) {
-      router.push(getLoginUrl());
-    } else {
-      router.push(`/library/dashboard?upload=${type}`);
-    }
-  };
-
-  const ContentCard = ({
-    title,
-    items,
-    type,
-  }: {
-    title: string;
-    items: ContentItem[];
-    type: "notes" | "pyqs" | "syllabus";
-  }) => (
-    <div className="min-w-[300px] flex-1 rounded-2xl border border-border bg-card p-6 shadow-soft-md">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-2xl font-bold text-foreground">{title}</h3>
-        <button
-          onClick={() => handleAddNew(type)}
-          className="rounded-lg border-2 border-transparent bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-soft-sm transition-all hover:bg-primary-hover cursor-pointer"
-        >
-          + Add New
-        </button>
-      </div>
-
-      {loading ? (
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-32 rounded-xl" />
-          ))}
-        </div>
-      ) : items.length > 0 ? (
-        <div className="space-y-4">
-          {items.map((item) => (
-            <div
-              key={item._id}
-              className="rounded-xl border border-border bg-card p-4 shadow-soft-sm transition-shadow hover:shadow-soft-md"
-            >
-              <div className="mb-3">
-                <h3
-                  className="mb-2 text-base font-bold text-foreground"
-                  title={item.title}
-                >
-                  {item.title}
-                </h3>
-              </div>
-
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                <Badge variant="outline">{item.courseCode}</Badge>
-                <span className="text-sm font-medium text-muted-foreground">
-                  {item.courseName}
-                </span>
-              </div>
-
-              <div className="flex items-end justify-between">
-                <div className="text-xs font-bold text-muted-foreground">
-                  {item.program} • {item.semester > 0 ? `Sem ${item.semester}` : "Semester not listed"}
-                  {item.year && ` • ${item.year}`}
-                </div>
-                <a
-                  href={item.fileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs font-black text-foreground underline decoration-2 transition-colors hover:text-primary"
-                >
-                  VIEW FILE →
-                </a>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="rounded-xl border-2 border-dashed border-border py-12 text-center text-muted-foreground">
-          <p className="text-sm font-medium">
-            No approved {title.toLowerCase()} yet
-          </p>
-          <p className="mt-1 text-xs">Be the first to contribute!</p>
-        </div>
-      )}
-    </div>
-  );
-
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-12">
-      <h2 className="mb-8 text-center text-4xl font-black text-foreground">
-        Recent Approved Content
+    <section aria-labelledby="recent-resources" className="mt-8">
+      <h2 id="recent-resources" className="mb-3 text-xl font-bold tracking-tight">
+        Recently added
       </h2>
-      <div className="flex flex-col gap-6 md:flex-row">
-        <ContentCard title="Notes" items={notes} type="notes" />
-        <ContentCard title="PYQs" items={pyqs} type="pyqs" />
-        <ContentCard title="Syllabus" items={syllabus} type="syllabus" />
+      <div className="divide-y divide-border rounded-2xl border border-border bg-card shadow-soft-sm">
+        {!recent ? (
+          <div role="status" className="space-y-5 p-5">
+            <span className="sr-only">Loading recent resources</span>
+            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 rounded-xl" />)}
+          </div>
+        ) : (
+          <>
+            {recent.items.map(({ type, item }) => {
+              const { Icon, label, color } = librarySections[type];
+              const details = [
+                label,
+                item.courseCode,
+                item.program,
+                item.semester > 0 && `Sem ${item.semester}`,
+                item.year,
+              ].filter(Boolean);
+
+              return (
+                <Link
+                  key={`${type}-${item._id}`}
+                  href={`/library/${type}/${item._id}`}
+                  className="flex items-center gap-3 px-4 py-4 transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-secondary/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:gap-4 sm:px-5"
+                >
+                  <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${color}`}>
+                    <Icon size={20} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold break-words">{item.title || item.courseName}</span>
+                    <span className="mt-1 block text-sm break-words text-muted-foreground">
+                      {details.join(" \u00b7 ")}
+                    </span>
+                  </span>
+                  <ChevronRight size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                </Link>
+              );
+            })}
+            {recent.incomplete && (
+              <p role="status" className="p-5 text-sm text-muted-foreground">
+                {recent.items.length ? "Some recent resources are unavailable." : "Recent resources are unavailable."}
+                {" "}Browse the collections above.
+              </p>
+            )}
+            {!recent.incomplete && recent.items.length === 0 && (
+              <p className="p-5 text-sm text-muted-foreground">No recent uploads yet.</p>
+            )}
+          </>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

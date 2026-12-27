@@ -32,6 +32,11 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: "/library/dashboard",
+        destination: "/dashboard",
+        permanent: true,
+      },
+      {
         source: "/:path*",
         has: [{ type: "host", value: "notes-pyqssharda.vercel.app" }],
         destination: "https://www.sharda.social/:path*",

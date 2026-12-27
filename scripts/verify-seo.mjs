@@ -98,7 +98,7 @@ for (const path of ["/auth/login", "/auth/register"]) {
   assert.equal(response.status, 200);
   assert.ok(metas(await response.text()).some((tag) => tag.name === "robots" && tag.content.includes("noindex")), `${path}: auth page indexable`);
 }
-for (const path of ["/library/dashboard", "/library/resource?type=syllabus&src=%2FSyllabus%2Ftest.pdf", "/library/pyqs/000000000000000000000000", "/library/notes/000000000000000000000000", "/library/syllabus/000000000000000000000000"]) {
+for (const path of ["/dashboard", "/library/resource?type=syllabus&src=%2FSyllabus%2Ftest.pdf", "/library/pyqs/000000000000000000000000", "/library/notes/000000000000000000000000", "/library/syllabus/000000000000000000000000"]) {
   const response = await get(path);
   // App Router can stream the shell before auth resolves. In that case Next
   // emits its documented refresh redirect in a 200 response instead of 307.

@@ -34,7 +34,7 @@ const ModRequestForm = dynamic(
 const navLinks = [
   { href: "/", label: "Social", icon: FiMessageCircle },
   { href: "/library", label: "Library", icon: FiBookOpen },
-  { href: "/library/dashboard", label: "Dashboard", icon: FiGrid },
+  { href: "/dashboard", label: "Dashboard", icon: FiGrid },
   { href: "/about-us", label: "About", icon: FiInfo },
 ];
 
