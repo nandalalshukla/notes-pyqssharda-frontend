@@ -42,7 +42,9 @@ export default function UserDashboard() {
   const mineRequestVersion = useRef(0);
   const searchParams = useSearchParams();
   const { user } = useAuthStore();
-  const [activeNav, setActiveNav] = useState("overview");
+  const [activeNav, setActiveNav] = useState(
+    searchParams.get("section") === "upload" ? "upload" : "overview",
+  );
   const [activeModal, setActiveModal] = useState<ContentType | null>(null);
   const [editingItem, setEditingItem] = useState<ContentWithType | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -323,8 +325,8 @@ export default function UserDashboard() {
       subtitle="Manage and track your contributions"
       userRole={`${user?.role} • ${user?.name}`}
     >
-      {/* Stats Grid - Always visible */}
-      <StatsGrid stats={stats} columns={4} />
+      {/* Stats Grid - hidden on Upload, which shows only the upload options */}
+      {activeNav !== "upload" && <StatsGrid stats={stats} columns={4} />}
 
       {/* Overview Section */}
       {activeNav === "overview" && (
@@ -458,7 +460,7 @@ export default function UserDashboard() {
 
       {/* Upload Section */}
       {activeNav === "upload" && (
-        <div className="mt-8 space-y-6">
+        <div className="space-y-6">
           <Toolbar
             title="Upload Content"
             description="Share educational resources with the community"

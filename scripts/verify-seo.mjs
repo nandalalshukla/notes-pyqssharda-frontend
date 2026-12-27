@@ -82,7 +82,7 @@ assert.deepEqual(new Set(locations), new Set(publicPaths.map((path) => canonical
 assert.equal(locations.length, new Set(locations).size);
 assert.doesNotMatch(locations.join("\n"), /\/explore|\/dashboard|\/resource|\?/);
 
-for (const path of ["/library/pyqs?q=networks", "/library/notes?semester=2", "/library/syllabus?code=CSE251"]) {
+for (const path of ["/library?q=test", "/library?type=notes", "/library/pyqs?q=networks", "/library/notes?semester=2", "/library/syllabus?code=CSE251"]) {
   const response = await get(path);
   assert.equal(response.status, 200);
   assert.match(response.headers.get("x-robots-tag") || "", /noindex/);
@@ -91,8 +91,8 @@ for (const path of ["/library/pyqs?q=networks", "/library/notes?semester=2", "/l
 const trackedPage = await get("/library/pyqs?utm_source=seo-check");
 assert.doesNotMatch(trackedPage.headers.get("x-robots-tag") || "", /noindex/);
 const search = await get("/library/explore?q=test");
-assert.equal(search.status, 200);
-assert.ok(metas(await search.text()).some((tag) => tag.name === "robots" && tag.content.includes("noindex")));
+assert.equal(search.status, 308);
+assert.equal(new URL(search.headers.get("location"), base).href, `${base}/library?q=test`);
 for (const path of ["/auth/login", "/auth/register"]) {
   const response = await get(path);
   assert.equal(response.status, 200);

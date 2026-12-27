@@ -32,6 +32,12 @@ export interface LibraryQuery {
 
 export type LibraryFilters = Omit<LibraryQuery, "page">;
 
+export function extractUnitName(filePath: string): string {
+  const filename = filePath.split("/").pop() || "";
+  const unitMatch = filename.match(/^unit\s*([\d.]+)/i);
+  return unitMatch ? `Unit ${unitMatch[1]}` : filename;
+}
+
 export const emptyFilters: LibraryFilters = {
   query: "", program: null, courseCode: "", year: null, semester: null,
 };

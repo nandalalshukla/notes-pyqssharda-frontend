@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import useAuthStore from "@/stores/user/authStore";
 import {
   AdminDashboardNew,
@@ -91,13 +92,18 @@ export default function Dashboard() {
   const isSavedDashboardAllowed = accessibleDashboards.some(
     (dashboard) => dashboard.id === savedDashboard,
   );
+  // A link to the upload section always opens the user dashboard, which every
+  // role can access, without overwriting the saved preference.
+  const wantsUpload = useSearchParams().get("section") === "upload";
   const activeDashboard =
     currentDashboard &&
     accessibleDashboards.some(
       (dashboard) => dashboard.id === currentDashboard,
     )
       ? currentDashboard
-      : isSavedDashboardAllowed && savedDashboard
+      : user && wantsUpload
+        ? "user"
+        : isSavedDashboardAllowed && savedDashboard
         ? savedDashboard
         : user
           ? getInitialDashboard()

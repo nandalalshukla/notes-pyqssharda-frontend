@@ -2,15 +2,18 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Search, ChevronDown, Download, FileText, Loader2, X } from "lucide-react";
+import { Search, Download, FileText, Loader2, X } from "lucide-react";
 import { EmptyState, Skeleton } from "@/components/ui";
 import {
   emptyFilters,
+  extractUnitName,
   matchesLibraryFilters,
   type LibraryFilters,
   type LibraryItem,
   type LibraryQuery,
 } from "./libraryFilters";
+import { FilterDropdown } from "./FilterDropdown";
+import { librarySections, type LibrarySection } from "./librarySections";
 import { withLibraryFilters } from "./libraryFilterUrl";
 import { useLibraryFilters } from "./useLibraryFilters";
 import { cn } from "@/lib/utils/cn";
@@ -78,17 +81,10 @@ const accentConfig: Record<
   },
 };
 
-function extractUnitName(filePath: string): string {
-  const filename = filePath.split("/").pop() || "";
-  const unitMatch = filename.match(/^(unit|UNIT)\s*([\d.]+)/i);
-  if (unitMatch) return `Unit ${unitMatch[2]}`;
-  return filename;
-}
-
 export interface ResourceLibraryPageProps {
   /** The server page owns the heading and explanatory copy on public listings. */
   hideIntro?: boolean;
-  accent: LibraryAccent;
+  section: LibrarySection;
   heading: { prefix?: string; highlight: string; suffix?: string };
   description: string;
   /** Client-side mode: everything to show, filtered in the browser. */
@@ -98,16 +94,13 @@ export interface ResourceLibraryPageProps {
   programOptions?: string[];
   programLabel: string;
   noun: { singular: string; plural: string };
-  viewLabel: string;
   codePlaceholder: string;
   seoContent?: LibrarySeoContentProps;
-  /** Adds an authenticated on-site viewer for static Notes/Syllabus files. */
-  resourceType?: "notes" | "syllabus";
 }
 
 export function ResourceLibraryPage({
   hideIntro = false,
-  accent,
+  section,
   heading,
   description,
   items,
@@ -115,12 +108,10 @@ export function ResourceLibraryPage({
   programOptions,
   programLabel,
   noun,
-  viewLabel,
   codePlaceholder,
   seoContent,
-  resourceType,
 }: ResourceLibraryPageProps) {
-  const styles = accentConfig[accent];
+  const styles = accentConfig[librarySections[section].accent];
   const staticItems = useMemo(() => items ?? [], [items]);
 
   // In client mode the dropdowns are derived from the items on hand; in
@@ -211,7 +202,7 @@ export function ResourceLibraryPage({
         if (!cancelled) setServerOptions(opts);
       })
       .catch(() => {
-        // Non-fatal — the list still works, the dropdowns just stay empty.
+        // Non-fatal ??? the list still works, the dropdowns just stay empty.
       });
     return () => {
       cancelled = true;
@@ -280,14 +271,14 @@ export function ResourceLibraryPage({
               {searchQuery && <ClearButton label="Clear search" onClick={() => changeFilters({ query: "" })} />}
             </div>
 
-            <div className={cn("flex flex-wrap items-center gap-3 rounded-b-2xl px-6 py-3", styles.panelBg)}>
-              <FilterSelect label="Program" value={selectedProgram} options={resolvedProgramOptions}
+            <div className={cn("grid grid-cols-2 items-center gap-3 rounded-b-2xl px-4 py-3 sm:px-6 md:grid-cols-[1.4fr_1.2fr_1fr_1.25fr]", styles.panelBg)}>
+              <FilterDropdown label="Program" value={selectedProgram} options={resolvedProgramOptions}
                 onChange={(program) => changeFilters({ program })} activeClass={styles.activeChip} />
 
               {/* Course Code Input */}
               <div
                 className={cn(
-                  "flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-sm font-bold text-foreground shadow-soft-sm transition-all focus-within:ring-2",
+                  "flex h-10 min-w-0 items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors focus-within:ring-2",
                   styles.ring,
                 )}
               >
@@ -299,23 +290,24 @@ export function ResourceLibraryPage({
                   onChange={(e) => changeFilters({ courseCode: e.target.value }, e.target.value ? 250 : 0)}
                   aria-label="Filter by course code"
                   placeholder={codePlaceholder}
-                  className="w-24 bg-transparent font-bold text-foreground uppercase outline-none placeholder:normal-case"
+                  className="min-w-0 flex-1 bg-transparent text-foreground uppercase outline-none placeholder:normal-case"
                 />
                 {courseCode && <ClearButton label="Clear course code" onClick={() => changeFilters({ courseCode: "" })} />}
               </div>
 
-              <FilterSelect label="Year" value={selectedYear} options={yearOptions}
+              <FilterDropdown label="Year" value={selectedYear} options={yearOptions}
                 onChange={(year) => changeFilters({ year })} activeClass={styles.activeChip} />
-              <FilterSelect label="Semester" value={selectedSemester} options={semesterOptions}
+              <FilterDropdown label="Semester" optionLabel={(value) => `Semester ${value}`} value={selectedSemester} options={semesterOptions}
                 onChange={(semester) => changeFilters({ semester })} activeClass={styles.activeChip} />
 
               {hasActiveFilter && (
                 <button
                   type="button"
                   onClick={() => changeFilters(emptyFilters)}
-                  className="ml-auto text-sm font-black text-destructive underline decoration-2 underline-offset-2 hover:opacity-80 cursor-pointer"
+                  className="col-span-full ml-auto flex min-h-8 cursor-pointer items-center gap-1 text-sm font-semibold text-primary hover:underline"
                 >
-                  Clear Filters
+                  <X className="size-4" aria-hidden="true" />
+                  Clear all
                 </button>
               )}
             </div>
@@ -371,10 +363,8 @@ export function ResourceLibraryPage({
                         key={`${item.code}-${index}`}
                         item={item}
                         programLabel={programLabel}
-                        viewLabel={viewLabel}
-                        styles={styles}
+                        section={section}
                         filters={filters}
-                        resourceType={resourceType}
                       />
                     ))}
                   </div>
@@ -417,68 +407,52 @@ function ClearButton({ label, onClick }: { label: string; onClick: () => void })
   );
 }
 
-function FilterSelect({ label, value, options, onChange, activeClass }: {
-  label: string;
-  value: string | null;
-  options: string[];
-  onChange: (value: string | null) => void;
-  activeClass: string;
-}) {
-  return (
-    <div className={cn("flex max-w-full items-center rounded-full border bg-card text-sm font-bold shadow-soft-sm focus-within:ring-2",
-      value ? activeClass : "border-border")}>
-      <div className="relative min-w-0">
-        <select aria-label={label} value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}
-          className="max-w-full cursor-pointer appearance-none truncate rounded-full bg-transparent py-1.5 pr-8 pl-4 outline-none [field-sizing:content]">
-          <option value="">{label}</option>
-          {(value && !options.includes(value) ? [value, ...options] : options).map((option) => (
-            <option key={option} value={option} className="bg-card text-foreground">
-              {label === "Semester" ? `Semester ${option}` : option}
-            </option>
-          ))}
-        </select>
-        <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" />
-      </div>
-      {value && <ClearButton label={`Clear ${label.toLowerCase()}`} onClick={() => onChange(null)} />}
-    </div>
-  );
-}
-
-function ResourceCard({
+export function ResourceCard({
   item,
   programLabel,
-  viewLabel,
-  styles,
-  resourceType,
+  section,
+  showType = false,
   filters,
 }: {
   filters: LibraryFilters;
   item: LibraryItem;
-  programLabel: string;
-  viewLabel: string;
-  styles: (typeof accentConfig)[LibraryAccent];
-  resourceType?: "notes" | "syllabus";
+  programLabel?: string;
+  section: LibrarySection;
+  showType?: boolean;
 }) {
+  const { accent, viewLabel, label, Icon } = librarySections[section];
+  const styles = accentConfig[accent];
+  const resourceType = section === "pyqs" ? undefined : section;
   const srcArray = Array.isArray(item.src) ? item.src : [item.src];
 
   return (
     <div className="lift-on-hover flex h-full flex-col rounded-xl border border-border bg-card p-6 shadow-soft-sm hover:shadow-soft-md">
-      <div className="mb-4 flex items-start justify-between">
-        <span className={cn("rounded-full px-3 py-1 text-xs font-bold tracking-wider uppercase", styles.badge)}>
-          {item.program ?? programLabel}
-        </span>
-        <span className="text-xs font-bold text-muted-foreground">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        {showType ? (
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold tracking-wider uppercase", styles.badge)}>
+            <Icon size={16} aria-hidden="true" />
+            {label}
+          </span>
+        ) : (
+          <span className={cn("rounded-full px-3 py-1 text-xs font-bold tracking-wider uppercase", styles.badge)}>
+            {item.program ?? programLabel}
+          </span>
+        )}
+        <span className="shrink-0 text-xs font-bold text-muted-foreground">
           {item.semester > 0 ? `Sem ${item.semester}` : "Semester not listed"}
         </span>
       </div>
 
       <div className="mb-4 flex-grow">
-        <h3 className="mb-2 line-clamp-2 text-xl leading-tight font-black">{item.subject}</h3>
+        <h3 className="mb-2 text-xl leading-tight font-black wrap-break-word">{item.subject}</h3>
         <div className="space-y-1">
-          <p className="flex items-center gap-2 text-sm font-bold text-muted-foreground">
-            <span className={cn("h-3 w-3 rounded-full", styles.dot)} />
-            Credits: {item.credits}
-          </p>
+          {showType && <p className="text-sm font-semibold text-muted-foreground">{item.program}</p>}
+          {item.credits > 0 && (
+            <p className="flex items-center gap-2 text-sm font-bold text-muted-foreground">
+              <span className={cn("h-3 w-3 rounded-full", styles.dot)} />
+              Credits: {item.credits}
+            </p>
+          )}
           <p className="pl-0.5 font-mono text-sm text-muted-foreground">{item.code}</p>
         </div>
       </div>

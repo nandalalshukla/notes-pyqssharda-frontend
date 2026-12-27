@@ -16,8 +16,8 @@ export function middleware(request: NextRequest) {
   );
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   const path = request.nextUrl.pathname;
-  const isListing = /^\/library\/(pyqs|notes|syllabus)$/.test(path);
-  const hasFilters = ["q", "query", "program", "code", "courseCode", "semester", "year", "page"]
+  const isListing = /^\/library(?:\/(pyqs|notes|syllabus))?$/.test(path);
+  const hasFilters = ["q", "query", "program", "code", "courseCode", "semester", "year", "page", "type"]
     .some((key) => request.nextUrl.searchParams.has(key));
   const isPrivate = path === "/dashboard" ||
     /^\/library\/resource(\/|$)/.test(path) ||

@@ -28,9 +28,9 @@ const LIBRARY_LINKS = [
     short: "Syllabus",
   },
   {
-    href: "/library/explore",
+    href: "/library#search",
     label: "Search the Sharda Online Library",
-    short: "Explore",
+    short: "Search",
   },
 ];
 
