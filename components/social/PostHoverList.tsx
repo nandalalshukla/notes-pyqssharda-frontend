@@ -53,7 +53,7 @@ export default function PostHoverList({
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-0 top-0 z-0 rounded-xl bg-neutral-100/75 shadow-[0_4px_14px_-10px_rgba(82,82,82,0.24)] transition-[transform,width,height,opacity] duration-300 ease-out dark:bg-neutral-800/45 dark:shadow-[0_4px_14px_-10px_rgba(210,210,210,0.12)]"
+          className="pointer-events-none absolute left-0 top-0 z-0 rounded-xl border border-[#d3ccee] bg-[#ebe8f8] shadow-soft-sm transition-[transform,width,height,opacity] duration-300 ease-out dark:border-[#3d3761] dark:bg-[#221f36]"
           style={
             hoverRect
               ? {

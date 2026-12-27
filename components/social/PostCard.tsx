@@ -403,7 +403,7 @@ export default function PostCard({
             <Menu.Button
               aria-label="Post actions"
               disabled={!authInitialized || authLoading}
-              className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus:outline-none cursor-pointer disabled:cursor-wait"
+              className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus:outline-none cursor-pointer disabled:cursor-wait"
             >
               <FiMoreVertical className="h-5 w-5" />
             </Menu.Button>
